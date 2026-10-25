@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { User, Eye, EyeOff, Loader2, Mail, Lock, LogIn } from "lucide-react";
+import { InstallAppButton } from "@/components/InstallAppButton";
 
 export default function Login() {
   const { signInAdmin, signInStudent, signInFaculty } = useAuth();
@@ -207,6 +208,10 @@ export default function Login() {
               </p>
             </div>
           )}
+        </div>
+
+        <div className="mb-5">
+          <InstallAppButton />
         </div>
 
         {/* Page Footer */}

@@ -1,0 +1,24 @@
+{
+  "name": "EduLibrary — Gayatri Vidya Parishad Institute of Higher Learning and Research",
+  "short_name": "EduLibrary",
+  "description": "Library management system for Gayatri Vidya Parishad Institute of Higher Learning and Research.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#1a65f8",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
