@@ -136,6 +136,15 @@ const DailyAttendance = () => {
         </div>
       </PageHeader>
 
+      <div className="max-w-xl">
+        <div className="flex gap-2">
+          <div className="flex-1"><Label htmlFor="manual-attendance-id">Manual roll number / faculty ID</Label><Input id="manual-attendance-id" placeholder="Enter roll number or faculty ID" value={manualUserId} onChange={event => { setManualUserId(event.target.value); setManualError(""); }} onKeyDown={event => event.key === "Enter" && handleManualLogin()} /></div>
+          <Button className="mt-6" onClick={handleManualLogin} disabled={!manualUserId.trim() || manualLogging}>{manualLogging ? <Loader2 className="w-4 h-4 animate-spin" /> : "Log Entry"}</Button>
+        </div>
+        {manualError && <p className="text-xs text-destructive mt-2">{manualError}</p>}
+        <p className="text-xs text-muted-foreground mt-1">This field only records entry. Use the Exit action in the table to log a user out.</p>
+      </div>
+
       {/* Stats Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <StatsCard title="Total Visitors"      value={todayCount}    icon={Users}       color="primary" />
@@ -169,14 +178,6 @@ const DailyAttendance = () => {
           <CardTitle className="text-base">Today's Log</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="mb-5 max-w-xl">
-            <div className="flex gap-2">
-              <div className="flex-1"><Label htmlFor="manual-attendance-id">Manual roll number / faculty ID</Label><Input id="manual-attendance-id" placeholder="Enter roll number or faculty ID" value={manualUserId} onChange={event => { setManualUserId(event.target.value); setManualError(""); }} onKeyDown={event => event.key === "Enter" && handleManualLogin()} /></div>
-              <Button className="mt-6" onClick={handleManualLogin} disabled={!manualUserId.trim() || manualLogging}>{manualLogging ? <Loader2 className="w-4 h-4 animate-spin" /> : "Log Entry"}</Button>
-            </div>
-            {manualError && <p className="text-xs text-destructive mt-2">{manualError}</p>}
-            <p className="text-xs text-muted-foreground mt-1">This field only records entry. Use the Exit action in the table to log a user out.</p>
-          </div>
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
