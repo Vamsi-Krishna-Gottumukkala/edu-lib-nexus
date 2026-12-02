@@ -7,12 +7,42 @@ import { supabase } from '../supabase'
 /** Returns today's date in YYYY-MM-DD using LOCAL time (not UTC).
  *  Important for IST users: toISOString() returns UTC and can give yesterday's date.
  */
-function localToday(): string {
+export function localToday(): string {
   const d = new Date()
   const yyyy = d.getFullYear()
   const mm   = String(d.getMonth() + 1).padStart(2, '0')
   const dd   = String(d.getDate()).padStart(2, '0')
   return `${yyyy}-${mm}-${dd}`
+}
+
+export async function manualLogin(userId: string, branchId?: number | null) {
+  const today = localToday()
+  const { data: openLog, error: lookupError } = await supabase
+    .from('attendance_log')
+    .select('log_id')
+    .eq('user_id', userId)
+    .eq('log_date', today)
+    .is('logout_time', null)
+    .maybeSingle()
+  if (lookupError) throw lookupError
+  if (openLog) throw new Error('This user is already in the library. Use the Logout action to log them out.')
+
+  const { data: user, error: userError } = await supabase
+    .from('users')
+    .select('user_id, branch_id, user_type')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (userError) throw userError
+  if (!user) throw new Error('No student or faculty member found for that roll number or ID.')
+  if (branchId != null && user.branch_id !== branchId) throw new Error('This user belongs to another branch.')
+
+  const { error } = await supabase.from('attendance_log').insert({
+    user_id: userId,
+    log_date: today,
+    login_time: new Date().toTimeString().slice(0, 8),
+    logout_time: null,
+  })
+  if (error) throw error
 }
 
 export async function getAttendanceLogs(date?: string, branchId?: number | null) {
