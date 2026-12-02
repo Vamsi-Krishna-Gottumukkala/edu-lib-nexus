@@ -3,7 +3,7 @@ import {
   BarChart3, Settings, Users, Clock, History, Upload, TrendingUp,
   Download, Star, Search, BookCopy, ArrowLeftRight, AlertTriangle,
   XCircle, Building2, Plus, List, Eye, User, CalendarDays,
-  Wifi, UserPlus, RefreshCw, Trash2, Newspaper,
+  Wifi, UserPlus, RefreshCw, Trash2, Newspaper, GraduationCap,
   type LucideIcon
 } from "lucide-react";
 
@@ -66,6 +66,7 @@ export const adminNav: NavItem[] = [
   { title: "E-Books", url: "/admin/ebooks", icon: BookOpen },
   { title: "E-Journals", url: "/admin/e-journals", icon: Newspaper },
   { title: "Journals", url: "/admin/journals", icon: Newspaper },
+  { title: "Projects & Thesis", url: "/admin/projects-thesis", icon: GraduationCap },
   {
     title: "Branches", icon: GitBranch, children: [
       { title: "Branch Control", icon: Building2, children: [
@@ -128,6 +129,7 @@ export const studentNav: NavItem[] = [
   },
   { title: "E-Books", url: "/student/ebooks", icon: BookOpen },
   { title: "Journals", url: "/student/journals", icon: Newspaper },
+  { title: "Projects & Thesis", url: "/student/projects-thesis", icon: GraduationCap },
   {
     title: "Question Bank", icon: FileText, children: [
       { title: "Browse Papers",   url: "/student/browse-papers",   icon: Search },
