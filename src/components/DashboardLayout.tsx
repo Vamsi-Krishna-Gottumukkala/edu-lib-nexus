@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { getAnnouncements } from "@/lib/services/announcements";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { InstallAppButton } from "@/components/InstallAppButton";
 
 export const DashboardLayout = () => {
   const isMobile = useIsMobile();
@@ -163,6 +164,7 @@ export const DashboardLayout = () => {
                 </div>
               )}
             </div>
+            <InstallAppButton compact />
             <Button variant="ghost" size="icon" className="h-8 w-8 relative">
               <Bell className="h-4 w-4" />
               {announcements.length > 0 && (
