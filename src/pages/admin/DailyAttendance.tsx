@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { DataTable } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatsCard } from "@/components/StatsCard";
 import { VisitorCharts } from "@/components/VisitorCharts";
@@ -11,7 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   getTodayAttendanceLogs, getTodayCount, getTodayBranchCounts,
-  manualLogout, logoutAllStudents,
+  manualLogin, manualLogout, logoutAllStudents,
 } from "@/lib/services/attendance";
 import {
   Users, Clock, LogOut, Wifi, UserCheck, UserX, GraduationCap, BookUser,
@@ -29,6 +31,9 @@ const DailyAttendance = () => {
   const branchId = isSuperAdmin ? null : (adminBranch?.branch_id ?? null);
   const [logoutingId, setLogoutingId] = useState<number | null>(null);
   const [logoutingAll, setLogoutingAll] = useState(false);
+  const [manualUserId, setManualUserId] = useState("");
+  const [manualError, setManualError] = useState("");
+  const [manualLogging, setManualLogging] = useState(false);
 
   const today = new Date().toLocaleDateString("en-IN", {
     weekday: "long", year: "numeric", month: "long", day: "numeric",
@@ -66,6 +71,25 @@ const DailyAttendance = () => {
       toast.error(e.message);
     } finally {
       setLogoutingId(null);
+    }
+  }
+
+  async function handleManualLogin() {
+    const userId = manualUserId.trim();
+    if (!userId) return;
+    setManualLogging(true);
+    setManualError("");
+    try {
+      await manualLogin(userId, branchId);
+      setManualUserId("");
+      queryClient.invalidateQueries({ queryKey: ["today-logs"] });
+      queryClient.invalidateQueries({ queryKey: ["today-count"] });
+      queryClient.invalidateQueries({ queryKey: ["today-branch-counts"] });
+      toast.success("Attendance entry logged");
+    } catch (error: any) {
+      setManualError(error.message || "Could not log attendance");
+    } finally {
+      setManualLogging(false);
     }
   }
 
@@ -145,6 +169,14 @@ const DailyAttendance = () => {
           <CardTitle className="text-base">Today's Log</CardTitle>
         </CardHeader>
         <CardContent>
+          <div className="mb-5 max-w-xl">
+            <div className="flex gap-2">
+              <div className="flex-1"><Label htmlFor="manual-attendance-id">Manual roll number / faculty ID</Label><Input id="manual-attendance-id" placeholder="Enter roll number or faculty ID" value={manualUserId} onChange={event => { setManualUserId(event.target.value); setManualError(""); }} onKeyDown={event => event.key === "Enter" && handleManualLogin()} /></div>
+              <Button className="mt-6" onClick={handleManualLogin} disabled={!manualUserId.trim() || manualLogging}>{manualLogging ? <Loader2 className="w-4 h-4 animate-spin" /> : "Log Entry"}</Button>
+            </div>
+            {manualError && <p className="text-xs text-destructive mt-2">{manualError}</p>}
+            <p className="text-xs text-muted-foreground mt-1">This field only records entry. Use the Exit action in the table to log a user out.</p>
+          </div>
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
