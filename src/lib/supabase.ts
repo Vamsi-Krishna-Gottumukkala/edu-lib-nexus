@@ -139,3 +139,16 @@ export interface SystemSetting {
   value: string
   updated_at: string
 }
+
+export interface Journal {
+  id: number
+  branch_id: number | null
+  subject: string
+  journal_name: string
+  academic_year: string | null
+  purchase_from: string | null
+  cost: number | null
+  bill_date: string | null
+  bill_no: string | null
+  created_at: string
+}

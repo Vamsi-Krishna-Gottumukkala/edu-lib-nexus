@@ -46,10 +46,12 @@ import StudentDashboard from "@/pages/student/StudentDashboard";
 // Generic pages
 import {
   VisitHistory, ManagePapers, DownloadAnalytics, SubjectPopularity,
+  ManageEJournals, ManageJournals, EJournalReports,
   AddBranch, ManageBranches, ReportLost, ReportWithdrawn, ReportTransferred, ReportGate,
   ReportVisits, UserManagement, SystemSettings,
   StudentIssuedBooks, StudentDueBooks, BrowseBooks, BrowseEbooks, BranchAvailability,
   BrowsePapers, DownloadPapers, MyVisits, AttendanceHistory, StudentProfile,
+  BrowseJournals,
 } from "@/pages/GenericPages";
 
 const queryClient = new QueryClient({
@@ -92,6 +94,8 @@ const App = () => (
                 <Route path="/admin/manage-papers" element={<ManagePapers />} />
                 <Route path="/admin/download-analytics" element={<DownloadAnalytics />} />
                 <Route path="/admin/subject-popularity" element={<SubjectPopularity />} />
+                <Route path="/admin/e-journals" element={<ManageEJournals />} />
+                <Route path="/admin/journals" element={<ManageJournals />} />
                 <Route path="/admin/inventory" element={<InventoryOverview />} />
                 <Route path="/admin/available-books" element={<AvailableBooks />} />
                 <Route path="/admin/add-book" element={<AddBook />} />
@@ -115,6 +119,7 @@ const App = () => (
                 <Route path="/admin/report-transferred" element={<ReportTransferred />} />
                 <Route path="/admin/report-gate" element={<ReportGate />} />
                 <Route path="/admin/report-visits" element={<ReportVisits />} />
+                <Route path="/admin/report-e-journals" element={<EJournalReports />} />
                 <Route path="/admin/users" element={<UserManagement />} />
                 <Route path="/admin/settings" element={<SystemSettings />} />
                 <Route path="/admin/attendance-report" element={<AttendanceReport />} />
@@ -141,6 +146,7 @@ const App = () => (
                 <Route path="/student/branch-availability" element={<BranchAvailability />} />
                 <Route path="/student/browse-papers" element={<BrowsePapers />} />
                 <Route path="/student/download-papers" element={<DownloadPapers />} />
+                <Route path="/student/journals" element={<BrowseJournals />} />
                 <Route path="/student/my-visits" element={<MyVisits />} />
                 <Route path="/student/attendance-history" element={<AttendanceHistory />} />
                 <Route path="/student/profile" element={<StudentProfile />} />
