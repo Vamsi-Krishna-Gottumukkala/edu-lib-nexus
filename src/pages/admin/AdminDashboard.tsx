@@ -84,18 +84,14 @@ const AdminDashboard = () => {
     <div className="animate-fade-in">
       <PageHeader title="Admin Dashboard" description="Library management overview and analytics" />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-6">
         <StatsCard title="Total Books" value={stats?.total ?? 0} icon={BookOpen} color="primary" />
         <StatsCard title="Available" value={stats?.available ?? 0} icon={BookCopy} color="success" />
-        <StatsCard title="Issued" value={stats?.issued ?? 0} icon={Clock} color="info" />
-        <StatsCard title="Visitors Today" value={todayCount} icon={Users} color="success" />
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatsCard title="Active Issues" value={stats?.issued ?? 0} icon={Clock} color="info" />
         <StatsCard title="Lost" value={stats?.lost ?? 0} icon={AlertTriangle} color="destructive" />
         <StatsCard title="Withdrawn" value={stats?.withdrawn ?? 0} icon={XCircle} color="warning" />
+        <StatsCard title="Transferred" value={stats?.transferred ?? 0} icon={BookCopy} color="info" />
         <StatsCard title="Question Papers" value={papers.length} icon={FileText} color="primary" />
-        <StatsCard title="Active Issues" value={issuedBooks.length} icon={Clock} color="info" />
       </div>
 
       {/* Charts */}
@@ -115,8 +111,9 @@ const AdminDashboard = () => {
 
         <div className="bg-card rounded-xl p-5 border border-border/50 card-shadow min-w-0">
           <h3 className="text-sm font-semibold text-card-foreground mb-4">Book Inventory Status</h3>
-          <ResponsiveContainer width="100%" height={250}>
-            <PieChart>
+          <div className="flex items-center justify-center gap-6">
+            <ResponsiveContainer width="55%" height={250}>
+              <PieChart>
               <Pie
                 data={[
                   { name: "Available", value: stats?.available ?? 0 },
@@ -129,13 +126,18 @@ const AdminDashboard = () => {
                 cy="50%"
                 outerRadius={75}
                 dataKey="value"
-                label={({ name, value }) => `${name}: ${value}`}
               >
                 {COLORS.map((color, i) => <Cell key={i} fill={color} />)}
               </Pie>
-              <Tooltip />
-            </PieChart>
-          </ResponsiveContainer>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="space-y-2 text-sm">
+              {[
+                ["Available", stats?.available ?? 0], ["Issued", stats?.issued ?? 0], ["Lost", stats?.lost ?? 0], ["Withdrawn", stats?.withdrawn ?? 0], ["Transferred", stats?.transferred ?? 0],
+              ].map(([name, value], index) => <div key={String(name)} className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm" style={{ backgroundColor: COLORS[index] }} /><span>{name}</span><span className="font-semibold">{value}</span></div>)}
+            </div>
+          </div>
         </div>
       </div>
 
