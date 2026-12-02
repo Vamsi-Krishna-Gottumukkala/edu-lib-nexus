@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/PageHeader";
 import { DataTable } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
-import { getAttendanceLogs } from "@/lib/services/attendance";
+import { getAttendanceLogs, localToday } from "@/lib/services/attendance";
 import { useAuth } from "@/contexts/AuthContext";
 import { fmtDate } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
@@ -34,7 +34,7 @@ const RFIDLogs = () => {
             {
               header: "Exit",
               accessor: (row: any) =>
-                row.logout_time ? row.logout_time : <Badge variant="warning">In Library</Badge>,
+                row.logout_time ? row.logout_time : row.log_date === localToday() ? <Badge variant="warning">In Library</Badge> : "19:00:00",
             },
           ]}
           data={data}
