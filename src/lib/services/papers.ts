@@ -87,6 +87,19 @@ export async function deletePaper(id: number) {
   if (error) throw error
 }
 
+export async function updatePaper(id: number, changes: {
+  subject_name: string
+  subject_code: string | null
+  department: string | null
+  semester: number | null
+  exam_type: string | null
+  academic_year: string | null
+}) {
+  const { data, error } = await supabase.from('question_papers').update(changes).eq('id', id).select().single()
+  if (error) throw error
+  return data
+}
+
 export async function getPaperStats(branchId?: number | null) {
   let query = supabase.from('question_papers').select('department, downloads')
   if (branchId != null) query = query.eq('branch_id', branchId)
