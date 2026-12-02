@@ -18,6 +18,8 @@ const ReturnBook = () => {
   const queryClient = useQueryClient();
   const [accessionNo, setAccessionNo] = useState("");
   const [lookupAccession, setLookupAccession] = useState<string | null>(null);
+  const [userNo, setUserNo] = useState("");
+  const [lookupUserNo, setLookupUserNo] = useState<string | null>(null);
   const [editingFine, setEditingFine] = useState(false);
   const [customFine, setCustomFine] = useState<string>("");
 
@@ -31,6 +33,13 @@ const ReturnBook = () => {
   const { data: activeIssues = [], isLoading: loadingActive } = useQuery({
     queryKey: ["issued-books-active", branchId],
     queryFn: () => getIssuedBooks(undefined, branchId),
+  });
+
+  const { data: userIssues = [], isFetching: loadingUserIssues, error: userIssuesError } = useQuery({
+    queryKey: ["return-user-lookup", lookupUserNo, branchId],
+    queryFn: () => getIssuedBooks(lookupUserNo!, branchId),
+    enabled: !!lookupUserNo,
+    retry: false,
   });
 
   // Lookup specific issue
@@ -81,6 +90,17 @@ const ReturnBook = () => {
       queryClient.invalidateQueries({ queryKey: ["inventory-stats"] });
     },
     onError: (err: any) => toast.error(err.message || "Failed to return book"),
+  });
+
+  const returnAllMutation = useMutation({
+    mutationFn: () => Promise.all(userIssues.map((issue: any) => returnBook(issue.accession_number, branchId))),
+    onSuccess: (results) => {
+      toast.success(`${results.length} book${results.length === 1 ? "" : "s"} returned for ${lookupUserNo}`);
+      setUserNo(""); setLookupUserNo(null);
+      queryClient.invalidateQueries({ queryKey: ["issued-books-active"] });
+      queryClient.invalidateQueries({ queryKey: ["inventory-stats"] });
+    },
+    onError: (err: any) => toast.error(err.message || "Failed to return books"),
   });
 
   const overdueColumns = [
@@ -151,6 +171,32 @@ const ReturnBook = () => {
               </div>
             )}
           </div>
+
+          <div className="bg-card rounded-xl p-5 border border-border/50 card-shadow space-y-4">
+            <h3 className="text-sm font-semibold text-card-foreground">Return All Books by Roll Number</h3>
+            <div className="flex gap-3">
+              <div className="flex-1"><Label>Student / Faculty ID</Label><Input placeholder="Enter roll number or faculty ID" value={userNo} onChange={event => setUserNo(event.target.value)} onKeyDown={event => event.key === "Enter" && setLookupUserNo(userNo.trim())} /></div>
+              <Button className="mt-6" onClick={() => setLookupUserNo(userNo.trim())} disabled={!userNo.trim() || loadingUserIssues}>Search</Button>
+            </div>
+            {userIssuesError && <p className="text-sm text-destructive">No active books found for this user.</p>}
+            {lookupUserNo && !loadingUserIssues && !userIssuesError && <div className="flex items-center justify-between rounded-lg bg-muted p-3 text-sm"><span><strong>{lookupUserNo}</strong> currently has <strong>{userIssues.length}</strong> active book{userIssues.length === 1 ? "" : "s"}.</span><Button size="sm" onClick={() => returnAllMutation.mutate()} disabled={userIssues.length === 0 || returnAllMutation.isPending}>{returnAllMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Return All"}</Button></div>}
+          </div>
+
+          {lookupUserNo && !loadingUserIssues && !userIssuesError && userIssues.length > 0 && <div className="space-y-4">{userIssues.map((issue: any) => {
+            const due = new Date(issue.due_date); const today = new Date(); due.setHours(0, 0, 0, 0); today.setHours(0, 0, 0, 0);
+            const fine = Math.max(0, Math.ceil((today.getTime() - due.getTime()) / 86400000)) * finePerDay;
+            return <div key={issue.id || issue.accession_number} className="bg-card rounded-xl p-5 border border-border/50 card-shadow space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-card-foreground"><CheckCircle className="w-4 h-4 text-green-500" />Issue Record Found</div>
+              <div className="bg-muted rounded-lg p-3 text-sm space-y-2">
+                <p><span className="font-medium">Title:</span> {issue.book_copies?.title || issue.book_title || issue.accession_number}</p>
+                <p><span className="font-medium">Author:</span> {issue.book_copies?.author || "-"}</p>
+                <p><span className="font-medium">Issued To:</span> {issue.users?.user_name || issue.user_id}</p>
+                <p><span className="font-medium">Issue Date:</span> {issue.issue_date}</p><p><span className="font-medium">Due Date:</span> {issue.due_date}</p><p><span className="font-medium">Return Date:</span> {returnDate}</p>
+                {fine > 0 ? <p className="text-red-500 font-semibold"><AlertTriangle className="w-4 h-4 inline mr-1" />Overdue Fine: Rs. {fine}</p> : <p className="text-green-600 font-medium">✓ Returned on time — No fine</p>}
+              </div>
+              <Button onClick={() => { setLookupUserNo(null); setAccessionNo(issue.accession_number); setLookupAccession(issue.accession_number); }} className="w-full">Process Return</Button>
+            </div>;
+          })}</div>}
 
           {issueRecord && (
             <div className="bg-card rounded-xl p-5 border border-border/50 card-shadow space-y-4">
