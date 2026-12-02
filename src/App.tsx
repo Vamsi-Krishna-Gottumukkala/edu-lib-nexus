@@ -42,6 +42,7 @@ import ManageDepartments from "@/pages/admin/ManageDepartments";
 
 // Student pages
 import StudentDashboard from "@/pages/student/StudentDashboard";
+import ProjectThesis from "@/pages/ProjectThesis";
 
 // Generic pages
 import {
@@ -128,6 +129,7 @@ const App = () => (
                 <Route path="/admin/manage-rfid" element={<ManageRFID />} />
                 <Route path="/admin/manage-programs" element={<ManagePrograms />} />
                 <Route path="/admin/manage-departments" element={<ManageDepartments />} />
+                <Route path="/admin/projects-thesis" element={<ProjectThesis />} />
               </Route>
 
               {/* Protected — Student */}
@@ -150,6 +152,7 @@ const App = () => (
                 <Route path="/student/my-visits" element={<MyVisits />} />
                 <Route path="/student/attendance-history" element={<AttendanceHistory />} />
                 <Route path="/student/profile" element={<StudentProfile />} />
+                <Route path="/student/projects-thesis" element={<ProjectThesis />} />
               </Route>
 
               <Route path="*" element={<NotFound />} />
