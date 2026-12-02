@@ -6,6 +6,7 @@ export interface JournalRecord {
   subject: string
   journal_name: string
   academic_year: string | null
+  author: string | null
   purchase_from: string | null
   cost: number | null
   bill_date: string | null
@@ -55,6 +56,18 @@ export async function addEJournal(record: JournalInput & { url: string }) {
 
 export async function addJournal(record: JournalInput) {
   const { data, error } = await supabase.from('journals').insert(record).select().single()
+  if (error) throw error
+  return data as JournalRecord
+}
+
+export async function updateEJournal(id: number, record: Partial<JournalInput> & { url?: string }) {
+  const { data, error } = await supabase.from('e_journals').update(record).eq('id', id).select().single()
+  if (error) throw error
+  return data as JournalRecord
+}
+
+export async function updateJournal(id: number, record: Partial<JournalInput>) {
+  const { data, error } = await supabase.from('journals').update(record).eq('id', id).select().single()
   if (error) throw error
   return data as JournalRecord
 }
