@@ -109,6 +109,7 @@ export async function updateBook(accessionNumber: string, updates: Partial<BookC
 }
 
 /** Returns accurate counts using server-side COUNT — bypasses Supabase 1000-row cap */
+/** Returns a reconciled inventory snapshot using exact server-side counts. */
 export async function getInventoryStats(branchId?: number | null) {
   const makeQuery = (status?: string) => {
     let q = supabase
@@ -119,24 +120,36 @@ export async function getInventoryStats(branchId?: number | null) {
     return q
   }
 
-  const [total, available, issued, lost, withdrawn, transferred] = await Promise.all([
+  let activeIssues = supabase
+    .from('book_issues')
+    .select('id', { count: 'exact', head: true })
+    .eq('is_returned', false)
+  if (branchId != null) activeIssues = activeIssues.eq('branch_id', branchId)
+
+  const [total, lost, withdrawn, transferred, issued] = await Promise.all([
     makeQuery(),
-    makeQuery('Available'),
-    makeQuery('Issued'),
     makeQuery('Lost'),
     makeQuery('Withdrawn'),
     makeQuery('Transferred'),
+    activeIssues,
   ])
 
-  if (total.error) throw total.error
+  for (const result of [total, lost, withdrawn, transferred, issued]) {
+    if (result.error) throw result.error
+  }
+
+  const issuedCount = issued.count ?? 0
+  const lostCount = lost.count ?? 0
+  const withdrawnCount = withdrawn.count ?? 0
+  const transferredCount = transferred.count ?? 0
 
   return {
     total:       total.count       ?? 0,
-    available:   available.count   ?? 0,
-    issued:      issued.count      ?? 0,
-    lost:        lost.count        ?? 0,
-    withdrawn:   withdrawn.count   ?? 0,
-    transferred: transferred.count ?? 0,
+    available:   Math.max(0, (total.count ?? 0) - issuedCount - lostCount - withdrawnCount - transferredCount),
+    issued:      issuedCount,
+    lost:        lostCount,
+    withdrawn:   withdrawnCount,
+    transferred: transferredCount,
   }
 }
 
