@@ -15,7 +15,6 @@ export interface NavItem {
 }
 
 export const adminNav: NavItem[] = [
-  { title: "Dashboard", url: "/admin", icon: LayoutDashboard },
   {
     title: "Gate Register", icon: DoorOpen, children: [
       { title: "RFID System", icon: Wifi, children: [
@@ -61,21 +60,16 @@ export const adminNav: NavItem[] = [
         { title: "Lost Books",     url: "/admin/lost-books",     icon: AlertTriangle },
         { title: "Withdraw Books", url: "/admin/withdraw-books", icon: XCircle },
       ]},
+      { title: "E-Books", url: "/admin/ebooks", icon: BookOpen },
     ],
   },
-  { title: "E-Books", url: "/admin/ebooks", icon: BookOpen },
-  { title: "E-Journals", url: "/admin/e-journals", icon: Newspaper },
-  { title: "Journals", url: "/admin/journals", icon: Newspaper },
-  { title: "Projects & Thesis", url: "/admin/projects-thesis", icon: GraduationCap },
   {
-    title: "Branches", icon: GitBranch, children: [
-      { title: "Branch Control", icon: Building2, children: [
-        { title: "Branch Overview",  url: "/admin/branches",         icon: Eye },
-        { title: "Add Branch",       url: "/admin/add-branch",       icon: Plus },
-        { title: "Manage Branches",  url: "/admin/manage-branches",  icon: Settings },
-      ]},
+    title: "Journals", icon: Newspaper, children: [
+      { title: "Journals", url: "/admin/journals", icon: Newspaper },
+      { title: "E-Journals", url: "/admin/e-journals", icon: Newspaper },
     ],
   },
+  { title: "Project & Thesis", url: "/admin/projects-thesis", icon: GraduationCap },
   {
     title: "Reports", icon: BarChart3, children: [
       { title: "Library Reports", icon: BarChart3, children: [
@@ -105,10 +99,15 @@ export const adminNav: NavItem[] = [
         { title: "Manage Departments", url: "/admin/manage-departments", icon: Building2 },
         { title: "Settings",           url: "/admin/settings",           icon: Settings },
       ]},
+      { title: "Branch Control", icon: GitBranch, children: [
+        { title: "Branch Overview", url: "/admin/branches", icon: Eye },
+        { title: "Add Branch", url: "/admin/add-branch", icon: Plus },
+        { title: "Manage Branches", url: "/admin/manage-branches", icon: Settings },
+      ]},
+      { title: "Guide", url: "/admin/guide", icon: BookOpen },
     ],
   },
   { title: "Announcements", url: "/admin/announcements", icon: BookOpen },
-  { title: "Guide",         url: "/admin/guide",          icon: BookOpen },
 ];
 
 export const studentNav: NavItem[] = [

@@ -9,6 +9,7 @@ import { getTodayCount, getAttendanceLogs, getAttendanceStats } from "@/lib/serv
 import { getIssuedBooks, getReturnedBooks } from "@/lib/services/issues";
 import { getPapers } from "@/lib/services/papers";
 import { fmtDate } from "@/lib/utils";
+import { AdminSectionCards } from "@/components/AdminSectionCards";
 import {
   Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid,
   PieChart, Pie, Cell,
@@ -84,7 +85,15 @@ const AdminDashboard = () => {
     <div className="animate-fade-in">
       <PageHeader title="Admin Dashboard" description="Library management overview and analytics" />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-6">
+      <section className="mb-10 rounded-3xl border border-primary/10 bg-gradient-to-br from-primary/[0.06] via-card to-accent/20 p-4 sm:p-6 lg:p-7 shadow-sm">
+        <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Workspace</p><h2 className="mt-1 text-lg font-semibold">Library sections</h2></div>
+          <p className="text-sm text-muted-foreground">Choose a section to manage</p>
+        </div>
+        <AdminSectionCards />
+      </section>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-8">
         <StatsCard title="Total Books" value={stats?.total ?? 0} icon={BookOpen} color="primary" />
         <StatsCard title="Available" value={stats?.available ?? 0} icon={BookCopy} color="success" />
         <StatsCard title="Active Issues" value={stats?.issued ?? 0} icon={Clock} color="info" />

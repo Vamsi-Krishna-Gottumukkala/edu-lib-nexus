@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { RFIDProvider } from "@/contexts/RFIDContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { AdminSectionPage } from "@/components/AdminSectionCards";
 import Login from "@/pages/Login";
 import NotFound from "./pages/NotFound.tsx";
 
@@ -86,6 +87,7 @@ const App = () => (
                 }
               >
                 <Route path="/admin" element={<AdminDashboard />} />
+                <Route path="/admin/section/*" element={<AdminSectionPage />} />
                 <Route path="/admin/rfid-logs" element={<RFIDLogs />} />
                 <Route path="/admin/registered-users" element={<RegisteredUsers />} />
                 <Route path="/admin/daily-attendance" element={<DailyAttendance />} />

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
-import { Menu, Bell, Search, X, Loader2 } from "lucide-react";
+import { Link, Outlet, useNavigate } from "react-router-dom";
+import { Menu, Bell, Search, X, Loader2, LayoutDashboard } from "lucide-react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { adminNav, studentNav } from "@/lib/navigation";
@@ -17,12 +17,14 @@ export const DashboardLayout = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
   const { role, isSuperAdmin } = useAuth();
+  const isAdmin = role === "admin";
   const navigate = useNavigate();
   // Branch admins cannot see or access Branch Control — filter it out
-  const rawNav = role === "admin" ? adminNav : studentNav;
-  const navItems = (role === "admin" && !isSuperAdmin)
-    ? rawNav.filter(item => item.title !== "Branches")
-    : rawNav;
+  const rawNav = isAdmin ? adminNav : studentNav;
+  const filterNav = (items: typeof rawNav): typeof rawNav => items
+    .filter(item => isSuperAdmin || !isAdmin || item.title !== "Branch Control")
+    .map(item => item.children ? { ...item, children: filterNav(item.children) } : item);
+  const navItems = filterNav(rawNav);
   const searchRef = useRef<HTMLDivElement>(null);
 
   // Load real announcements from Supabase (active only)
@@ -76,7 +78,7 @@ export const DashboardLayout = () => {
   return (
     <div className="flex h-screen w-full overflow-hidden">
       {/* Mobile backdrop overlay */}
-      {isMobile && mobileOpen && (
+      {!isAdmin && isMobile && mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 transition-opacity"
           onClick={() => setMobileOpen(false)}
@@ -84,7 +86,7 @@ export const DashboardLayout = () => {
       )}
 
       {/* Sidebar — hidden on mobile unless mobileOpen */}
-      <div
+      {!isAdmin && <div
         className={
           isMobile
             ? `fixed inset-y-0 left-0 z-50 transition-transform duration-300 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`
@@ -92,20 +94,21 @@ export const DashboardLayout = () => {
         }
       >
         <AppSidebar items={navItems} collapsed={isMobile ? false : collapsed} />
-      </div>
+      </div>}
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
         <header className="min-h-16 md:min-h-24 bg-card border-b border-border flex items-center justify-between gap-2 sm:gap-4 px-2 sm:px-4 shrink-0">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <Button
+            {!isAdmin && <Button
               variant="ghost"
               size="icon"
               onClick={handleMenuToggle}
               className="h-8 w-8"
             >
               <Menu className="h-4 w-4" />
-            </Button>
+            </Button>}
+            {isAdmin && <Link to="/admin" className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-primary hover:bg-primary/10"><LayoutDashboard className="h-4 w-4" /><span className="hidden sm:inline">Admin Dashboard</span></Link>}
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <img
                 src="/gvplogo.png"
