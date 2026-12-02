@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   History, Clock, Users, Download, Star, TrendingUp, Plus, Settings,
   Building2, BookOpen, AlertTriangle, XCircle, DoorOpen, FileText, Search,
-  CalendarDays, User, Mail, BookCopy, Eye, Loader2, Trash2, ExternalLink, Newspaper
+  CalendarDays, User, Mail, BookCopy, Eye, Loader2, Trash2, ExternalLink, Newspaper, Pencil
 } from "lucide-react";
 import { toast } from "sonner";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
@@ -24,10 +24,10 @@ import { getAttendanceLogs, getStudentAttendanceLogs, getAttendanceStats } from 
 import { getBooks, getTransferLogs } from "@/lib/services/books";
 import { getEbooks, isValidEbookUrl } from "@/lib/services/ebooks";
 import { getIssuedBooks } from "@/lib/services/issues";
-import { getPapers, deletePaper, incrementDownload } from "@/lib/services/papers";
+import { getPapers, deletePaper, incrementDownload, updatePaper } from "@/lib/services/papers";
 import {
   addEJournal, addJournal, deleteEJournal, deleteJournal, getEJournals, getJournals,
-  getEJournalViewReport, recordEJournalView,
+  getEJournalViewReport, recordEJournalView, updateEJournal, updateJournal,
 } from "@/lib/services/journals";
 import { getBranches, addBranch, getBranchStats } from "@/lib/services/branches";
 import { getUsers, getTotalUserCount } from "@/lib/services/users";
@@ -40,6 +40,7 @@ type JournalFormValues = {
   journal_name: string;
   url: string;
   academic_year: string;
+  author: string;
   purchase_from: string;
   cost: string;
   bill_date: string;
@@ -48,16 +49,17 @@ type JournalFormValues = {
 
 const emptyJournalForm = (): JournalFormValues => ({
   branch_id: null, subject: "", journal_name: "", url: "", academic_year: "",
-  purchase_from: "", cost: "", bill_date: "", bill_no: "",
+  author: "", purchase_from: "", cost: "", bill_date: "", bill_no: "",
 });
 
-const JournalForm = ({ eJournal, branchId, onSubmit, isPending }: {
+const JournalForm = ({ eJournal, branchId, initialValues, onSubmit, isPending }: {
   eJournal: boolean;
   branchId: number | null;
+  initialValues?: JournalFormValues;
   onSubmit: (values: JournalFormValues) => void;
   isPending: boolean;
 }) => {
-  const [form, setForm] = useState<JournalFormValues>({ ...emptyJournalForm(), branch_id: branchId });
+  const [form, setForm] = useState<JournalFormValues>(initialValues || { ...emptyJournalForm(), branch_id: branchId });
   const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: getBranches });
   const update = (key: keyof JournalFormValues, value: string | number | null) => setForm(f => ({ ...f, [key]: value }));
   const submit = (event: React.FormEvent) => {
@@ -69,7 +71,7 @@ const JournalForm = ({ eJournal, branchId, onSubmit, isPending }: {
       toast.error("Enter a valid journal URL starting with http:// or https://"); return;
     }
     onSubmit({ ...form, branch_id: branchId ?? form.branch_id });
-    setForm({ ...emptyJournalForm(), branch_id: branchId });
+    if (!initialValues) setForm({ ...emptyJournalForm(), branch_id: branchId });
   };
 
   return <form onSubmit={submit} className="bg-card rounded-xl p-5 border border-border/50 card-shadow space-y-4 mb-6">
@@ -81,12 +83,13 @@ const JournalForm = ({ eJournal, branchId, onSubmit, isPending }: {
       <div><Label>Journal Name *</Label><Input value={form.journal_name} onChange={e => update("journal_name", e.target.value)} placeholder="e.g. IEEE Spectrum" /></div>
       {eJournal && <div><Label>Journal URL *</Label><Input value={form.url} onChange={e => update("url", e.target.value)} placeholder="https://..." /></div>}
       <div><Label>Academic Year</Label><Input value={form.academic_year} onChange={e => update("academic_year", e.target.value)} placeholder="2025-26" /></div>
-      <div><Label>Purchased From / Author</Label><Input value={form.purchase_from} onChange={e => update("purchase_from", e.target.value)} /></div>
+      <div><Label>Author</Label><Input value={form.author} onChange={e => update("author", e.target.value)} /></div>
+      <div><Label>Purchased From</Label><Input value={form.purchase_from} onChange={e => update("purchase_from", e.target.value)} /></div>
       <div><Label>Cost</Label><Input type="number" min="0" step="0.01" value={form.cost} onChange={e => update("cost", e.target.value)} /></div>
       <div><Label>Bill Date</Label><Input type="date" value={form.bill_date} onChange={e => update("bill_date", e.target.value)} /></div>
       <div><Label>Bill No.</Label><Input value={form.bill_no} onChange={e => update("bill_no", e.target.value)} /></div>
     </div>
-    <Button type="submit" disabled={isPending}><Plus className="w-4 h-4 mr-1" />{isPending ? "Adding..." : `Add ${eJournal ? "E-Journal" : "Journal"}`}</Button>
+    <Button type="submit" disabled={isPending}><Plus className="w-4 h-4 mr-1" />{isPending ? "Saving..." : `${initialValues ? "Save" : "Add"} ${eJournal ? "E-Journal" : "Journal"}`}</Button>
   </form>;
 };
 
@@ -95,23 +98,25 @@ const journalPayload = (values: JournalFormValues) => ({
   subject: values.subject,
   journal_name: values.journal_name,
   academic_year: values.academic_year || null,
+  author: values.author || null,
   purchase_from: values.purchase_from || null,
   cost: values.cost ? Number(values.cost) : null,
   bill_date: values.bill_date || null,
   bill_no: values.bill_no || null,
 });
 
-const JournalTable = ({ journals, eJournal, onDelete }: { journals: any[]; eJournal: boolean; onDelete?: (id: number) => void }) => <DataTable columns={[
+const JournalTable = ({ journals, eJournal, onDelete, onEdit }: { journals: any[]; eJournal: boolean; onDelete?: (id: number) => void; onEdit?: (journal: any) => void }) => <DataTable columns={[
   { header: "Branch", accessor: (row: any) => row.library_branches?.name || "All branches" },
   { header: "Subject", accessor: "subject" },
   { header: "Journal", accessor: "journal_name" },
+  { header: "Author", accessor: (row: any) => row.author || "-" },
+  { header: "Purchased From", accessor: (row: any) => row.purchase_from || "-" },
   { header: "Academic Year", accessor: (row: any) => row.academic_year || "—" },
-  { header: "Purchase / Author", accessor: (row: any) => row.purchase_from || "—" },
   { header: "Cost", accessor: (row: any) => row.cost == null ? "—" : `₹${Number(row.cost).toLocaleString()}` },
   { header: "Bill Date", accessor: (row: any) => row.bill_date ? fmtDate(row.bill_date) : "—" },
   { header: "Bill", accessor: (row: any) => row.bill_no || "—" },
   ...(eJournal ? [{ header: "URL", accessor: (row: any) => <Button variant="outline" size="sm" onClick={() => window.open(row.url, "_blank", "noopener,noreferrer")}><ExternalLink className="w-3.5 h-3.5 mr-1" />Open</Button> }] : []),
-  ...(onDelete ? [{ header: "Actions", accessor: (row: any) => <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onDelete(row.id)}><Trash2 className="w-3.5 h-3.5" /></Button> }] : []),
+  ...(onDelete || onEdit ? [{ header: "Actions", accessor: (row: any) => <div className="flex gap-1">{onEdit && <Button variant="ghost" size="sm" onClick={() => onEdit(row)}><Pencil className="w-3.5 h-3.5" /></Button>}{onDelete && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onDelete(row.id)}><Trash2 className="w-3.5 h-3.5" /></Button>}</div> }] : []),
 ]} data={journals} />;
 
 const ManageJournalRecords = ({ eJournal }: { eJournal: boolean }) => {
@@ -119,6 +124,7 @@ const ManageJournalRecords = ({ eJournal }: { eJournal: boolean }) => {
   const { adminBranch, isSuperAdmin } = useAuth();
   const branchId = isSuperAdmin ? null : (adminBranch?.branch_id ?? null);
   const queryKey = [eJournal ? "e-journals" : "journals", branchId];
+  const [editingJournal, setEditingJournal] = useState<any | null>(null);
   const { data: journals = [], isLoading } = useQuery({ queryKey, queryFn: () => eJournal ? getEJournals({ branch_id: branchId }) : getJournals({ branch_id: branchId }) });
   const addMutation = useMutation({
     mutationFn: (values: JournalFormValues) => eJournal ? addEJournal({ ...journalPayload(values), url: values.url }) : addJournal(journalPayload(values)),
@@ -130,10 +136,17 @@ const ManageJournalRecords = ({ eJournal }: { eJournal: boolean }) => {
     onSuccess: () => { toast.success("Journal deleted"); queryClient.invalidateQueries({ queryKey }); },
     onError: (error: any) => toast.error(error.message || "Could not delete journal"),
   });
+  const editMutation = useMutation({
+    mutationFn: (values: JournalFormValues) => eJournal ? updateEJournal(editingJournal.id, { ...journalPayload(values), url: values.url }) : updateJournal(editingJournal.id, journalPayload(values)),
+    onSuccess: () => { toast.success(`${eJournal ? "E-Journal" : "Journal"} updated`); setEditingJournal(null); queryClient.invalidateQueries({ queryKey }); },
+    onError: (error: any) => toast.error(error.message || "Could not update journal"),
+  });
+  const formValues = editingJournal ? { ...emptyJournalForm(), ...editingJournal, cost: editingJournal.cost == null ? "" : String(editingJournal.cost), url: editingJournal.url || "" } : undefined;
   return <div className="animate-fade-in">
     <PageHeader title={eJournal ? "E-Journals" : "Journals"} description={eJournal ? "Manage online journals available to students and faculty" : "Maintain physical journal purchase records"} />
-    <JournalForm eJournal={eJournal} branchId={branchId} onSubmit={values => addMutation.mutate(values)} isPending={addMutation.isPending} />
-    {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div> : journals.length === 0 ? <div className="bg-card rounded-xl p-12 border border-border/50 text-center"><Newspaper className="w-12 h-12 mx-auto text-muted-foreground mb-3" /><p className="text-muted-foreground">No {eJournal ? "e-" : ""}journals added yet.</p></div> : <JournalTable journals={journals} eJournal={eJournal} onDelete={id => deleteMutation.mutate(id)} />}
+    <JournalForm key={editingJournal?.id || "new"} eJournal={eJournal} branchId={branchId} initialValues={formValues} onSubmit={values => editingJournal ? editMutation.mutate(values) : addMutation.mutate(values)} isPending={editingJournal ? editMutation.isPending : addMutation.isPending} />
+    {editingJournal && <Button variant="outline" className="mb-6" onClick={() => setEditingJournal(null)}>Cancel edit</Button>}
+    {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div> : journals.length === 0 ? <div className="bg-card rounded-xl p-12 border border-border/50 text-center"><Newspaper className="w-12 h-12 mx-auto text-muted-foreground mb-3" /><p className="text-muted-foreground">No {eJournal ? "e-" : ""}journals added yet.</p></div> : <JournalTable journals={journals} eJournal={eJournal} onEdit={setEditingJournal} onDelete={id => deleteMutation.mutate(id)} />}
   </div>;
 };
 
@@ -230,6 +243,8 @@ export const ManagePapers = () => {
     queryKey: ["papers", branchId],
     queryFn: () => getPapers(branchId != null ? { branch_id: branchId } : undefined),
   });
+  const [editingPaper, setEditingPaper] = useState<any | null>(null);
+  const [paperForm, setPaperForm] = useState({ subject_name: "", subject_code: "", department: "", semester: "", exam_type: "", academic_year: "" });
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deletePaper(id),
@@ -239,10 +254,16 @@ export const ManagePapers = () => {
     },
     onError: () => toast.error("Failed to delete"),
   });
+  const editMutation = useMutation({
+    mutationFn: () => updatePaper(editingPaper.id, { subject_name: paperForm.subject_name, subject_code: paperForm.subject_code || null, department: paperForm.department || null, semester: paperForm.semester ? Number(paperForm.semester) : null, exam_type: paperForm.exam_type || null, academic_year: paperForm.academic_year || null }),
+    onSuccess: () => { toast.success("Paper updated"); setEditingPaper(null); queryClient.invalidateQueries({ queryKey: ["papers"] }); },
+    onError: (error: any) => toast.error(error.message || "Failed to update paper"),
+  });
 
   return (
     <div className="animate-fade-in">
       <PageHeader title="Manage Papers" description="Edit and delete uploaded question papers" />
+      {editingPaper && <div className="bg-card rounded-xl p-5 border border-border/50 card-shadow space-y-4 mb-6"><h3 className="font-semibold">Edit Question Paper</h3><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{([['subject_name','Subject'],['subject_code','Code'],['department','Department'],['semester','Semester'],['exam_type','Exam Type'],['academic_year','Academic Year']] as const).map(([key, label]) => <div key={key}><Label>{label}</Label><Input value={paperForm[key]} onChange={event => setPaperForm(current => ({ ...current, [key]: event.target.value }))} /></div>)}</div><div className="flex gap-2"><Button onClick={() => editMutation.mutate()} disabled={!paperForm.subject_name || editMutation.isPending}>Save Changes</Button><Button variant="outline" onClick={() => setEditingPaper(null)}>Cancel</Button></div></div>}
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
       ) : papers.length === 0 ? (
@@ -269,6 +290,9 @@ export const ManagePapers = () => {
                       <Eye className="h-3.5 w-3.5" />
                     </Button>
                   )}
+                  <Button variant="ghost" size="sm" onClick={() => { setEditingPaper(row); setPaperForm({ subject_name: row.subject_name || "", subject_code: row.subject_code || "", department: row.department || "", semester: row.semester?.toString() || "", exam_type: row.exam_type || "", academic_year: row.academic_year || "" }); }}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
                   <Button
                     variant="ghost" size="sm"
                     className="text-destructive hover:text-destructive"
@@ -349,7 +373,6 @@ export const SubjectPopularity = () => {
       <PageHeader title="Subject Popularity" description="Most downloaded question papers" />
       <DataTable
         columns={[
-          { header: "Rank", accessor: (_row: any, idx: number) => <span className="font-bold text-primary">#{idx + 1}</span> },
           { header: "Subject", accessor: "subject_name" },
           { header: "Code", accessor: (row: any) => row.subject_code || "—" },
           { header: "Department", accessor: (row: any) => row.department || "—" },
