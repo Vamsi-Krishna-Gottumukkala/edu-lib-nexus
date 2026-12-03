@@ -201,7 +201,7 @@ export const BrowseJournals = () => {
     window.open(journal.url, "_blank", "noopener,noreferrer");
     try { await recordEJournalView(journal.id, userId, role || "student"); queryClient.invalidateQueries({ queryKey: ["e-journal-report"] }); } catch (error) { console.error("Could not record journal view", error); }
   };
-  const cards = (items: any[], eJournal: boolean) => <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">{items.map((journal: any) => <div key={`${eJournal ? "e" : "j"}-${journal.id}`} className="bg-card rounded-xl p-5 border border-border/50 card-shadow"><div className="flex items-start gap-3"><div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0"><Newspaper className="h-5 w-5 text-primary" /></div><div className="min-w-0"><h3 className="font-semibold text-card-foreground text-sm">{journal.journal_name}</h3><p className="text-xs text-muted-foreground">{journal.subject} · {journal.academic_year || "Year not specified"}</p><p className="text-xs text-muted-foreground mt-1">{journal.library_branches?.name || "All branches"}</p></div></div>{eJournal ? <Button variant="outline" className="w-full mt-4" size="sm" onClick={() => openEJournal(journal)}><ExternalLink className="h-3.5 w-3.5 mr-1" />Open</Button> : <div className="mt-4 text-xs text-muted-foreground">Available as a library record</div>}</div>)}</div>;
+  const cards = (items: any[], eJournal: boolean) => <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">{items.map((journal: any) => <div key={`${eJournal ? "e" : "j"}-${journal.id}`} className="bg-card rounded-xl p-5 border border-border/50 card-shadow"><div className="flex items-start gap-3"><div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0"><Newspaper className="h-5 w-5 text-primary" /></div><div className="min-w-0"><h3 className="font-semibold text-card-foreground text-sm">{journal.journal_name}</h3><p className="text-xs text-muted-foreground">Subject: {journal.subject || "Not specified"}</p><p className="text-xs text-muted-foreground mt-1">Author: {journal.author || "Not specified"}</p><p className="text-xs text-muted-foreground mt-1">Academic year: {journal.academic_year || "Not specified"}</p><p className="text-xs text-muted-foreground mt-1">Campus: {journal.library_branches?.name || "All campuses"}</p></div></div>{eJournal ? <Button variant="outline" className="w-full mt-4" size="sm" onClick={() => openEJournal(journal)}><ExternalLink className="h-3.5 w-3.5 mr-1" />Open</Button> : <div className="mt-4 text-xs text-muted-foreground">Available as a library record</div>}</div>)}</div>;
   return <div className="animate-fade-in"><PageHeader title="Journals" description="Browse electronic journals and library journal records" /><div className="mb-6 max-w-md"><Input aria-label="Search journals" placeholder="Search by journal name or subject" value={search} onChange={event => setSearch(event.target.value)} /></div><h2 className="text-lg font-semibold mb-3">E-Journals</h2>{eLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : filteredEJournals.length ? cards(filteredEJournals, true) : <p className="text-muted-foreground mb-8">No matching e-journals available.</p>}<h2 className="text-lg font-semibold mt-10 mb-3">Journals</h2>{jLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : filteredJournals.length ? cards(filteredJournals, false) : <p className="text-muted-foreground">No matching journal records.</p>}</div>;
 };
 
@@ -1339,8 +1339,9 @@ export const BrowseEbooks = () => {
       ) : (
         <DataTable
           columns={[
-            { header: "Subject", accessor: "subject_name" },
-            { header: "Book name", accessor: "book_name" },
+            { header: "Title", accessor: "subject_name" },
+            { header: "Author", accessor: (row: any) => row.author || row.book_name || "—" },
+            { header: "Academic Year", accessor: (row: any) => row.academic_year || "Not specified" },
             {
               header: "Action",
               accessor: (row: any) => isValidEbookUrl(row.url) ? (

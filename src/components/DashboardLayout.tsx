@@ -131,16 +131,16 @@ export const DashboardLayout = () => {
               <img
                 src="/gvplogo.png"
                 alt="Gayatri Vidya Parishad Institute of Higher Learning and Research logo"
-                className="h-[60px] w-[60px] sm:h-[87px] sm:w-[87px] md:h-[110px] md:w-[110px] shrink-0 object-contain"
+                className="h-[40px] w-[40px] sm:h-[58px] sm:w-[58px] md:h-[73px] md:w-[73px] shrink-0 object-contain"
               />
               <div className="min-w-0">
                 <h1
-                  className="text-[21px] sm:text-[27px] font-bold leading-tight text-foreground md:text-[32px]"
+                  className="text-[14px] sm:text-[18px] font-bold leading-tight text-foreground md:text-[21px]"
                   title="Gayatri Vidya Parishad Institute of Higher Learning and Research"
                 >
                   Gayatri Vidya Parishad Institute of Higher Learning and Research
                 </h1>
-                <p className="text-[14px] sm:text-[15px] font-light leading-tight text-muted-foreground md:text-[18px] hidden sm:block">
+                <p className="text-[9px] sm:text-[10px] font-light leading-tight text-muted-foreground md:text-xs hidden sm:block">
                   (Deemed to be University under Distinct Category under Section 3 of the UGC Act, 1956)
                 </p>
               </div>
