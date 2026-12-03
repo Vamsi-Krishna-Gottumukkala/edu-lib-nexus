@@ -206,7 +206,7 @@ export const DashboardLayout = () => {
 
         {/* Content */}
         <main id="main-scroll-container" className="flex-1 overflow-y-auto p-3 sm:p-6 bg-background">
-          {isAdmin && adminParent && <div className="mb-4"><Link to={adminBackUrl} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><ArrowLeft className="h-4 w-4"/>Back to {adminParent.title}</Link></div>}
+          {isAdmin && location.pathname !== "/admin" && !location.pathname.startsWith("/admin/section/") && <div className="mb-4"><Link to={adminBackUrl} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><ArrowLeft className="h-4 w-4"/>Back to {adminParent?.title || "Admin Dashboard"}</Link></div>}
           <Outlet />
         </main>
       </div>

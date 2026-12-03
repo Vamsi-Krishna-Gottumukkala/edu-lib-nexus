@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { User, Eye, EyeOff, Loader2, Mail, Lock, LogIn } from "lucide-react";
 import { InstallAppButton } from "@/components/InstallAppButton";
@@ -7,8 +7,9 @@ import { InstallAppButton } from "@/components/InstallAppButton";
 export default function Login() {
   const { signInAdmin, signInStudent, signInFaculty } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAdminLogin = location.pathname === "/adminlogin";
 
-  const [tab, setTab] = useState<"user" | "admin">("user");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [idInput, setIdInput] = useState("");
@@ -80,26 +81,8 @@ export default function Login() {
             <div className="text-center mb-6">
               <h3 className="text-lg font-bold text-slate-900">Welcome back</h3>
               <p className="text-[13px] text-slate-500 mt-1.5">
-                Sign in with your {tab === "admin" ? "institutional email" : "roll number or faculty number"}
+                Sign in with your {isAdminLogin ? "institutional email" : "roll number or faculty number"}
               </p>
-            </div>
-
-            {/* Tab Switcher — Student/Faculty first, Admin second */}
-            <div className="flex justify-center mb-6">
-              <div className="bg-slate-100 p-1 rounded-lg inline-flex">
-                <button 
-                  onClick={() => { setTab('user'); setError(""); }} 
-                  className={`px-4 py-1.5 text-[12px] font-semibold rounded-md transition-all ${tab === 'user' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  Student / Faculty
-                </button>
-                <button 
-                  onClick={() => { setTab('admin'); setError(""); }} 
-                  className={`px-4 py-1.5 text-[12px] font-semibold rounded-md transition-all ${tab === 'admin' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  Admin
-                </button>
-              </div>
             </div>
 
             {/* Error Message */}
@@ -110,7 +93,7 @@ export default function Login() {
             )}
 
             {/* Admin Form */}
-            {tab === "admin" && (
+            {isAdminLogin && (
               <form onSubmit={handleAdminLogin} className="space-y-4">
                 <div>
                   <label className="block text-[12px] text-slate-700 font-medium mb-1.5 flex items-center justify-between">
@@ -166,7 +149,7 @@ export default function Login() {
             )}
 
             {/* Student / Faculty Form */}
-            {tab === "user" && (
+            {!isAdminLogin && (
               <form onSubmit={handleUserLogin} className="space-y-4">
                 <div>
                   <label className="block text-[12px] text-slate-700 font-medium mb-1.5 flex items-center justify-between">
@@ -201,13 +184,18 @@ export default function Login() {
           </div>
 
           {/* Card Footer */}
-          {tab === "admin" && (
+          {isAdminLogin && (
             <div className="border-t border-slate-100 py-4 px-4 sm:px-8 bg-slate-50/50">
               <p className="text-[11px] text-slate-500 text-center">
                 Use your institutional domain email to sign in.
               </p>
             </div>
           )}
+          <div className="border-t border-slate-100 py-3 px-4 sm:px-8 text-center">
+            <Link to={isAdminLogin ? "/login" : "/adminlogin"} className="text-xs font-medium text-[#1a65f8] hover:underline">
+              {isAdminLogin ? "Student / Faculty login" : "Admin login"}
+            </Link>
+          </div>
         </div>
 
         <div className="mb-5">
