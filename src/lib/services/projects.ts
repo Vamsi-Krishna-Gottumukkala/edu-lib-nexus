@@ -5,7 +5,8 @@ export type ProjectRole = 'faculty' | 'student'
 export interface ProjectThesisRecord {
   id: number
   role: ProjectRole
-  branch_id: number | null
+  branch_id?: number | null
+  program_id: number | null
   faculty_number: string | null
   designation: string | null
   person_name: string | null
@@ -17,10 +18,11 @@ export interface ProjectThesisRecord {
   candidates: Array<{ roll_no: string; name: string }> | null
   created_at: string
   library_branches?: { name: string }
+  programs?: { degree: string; branch_name: string; branch_code: string | null }
 }
 
 export async function getProjectsAndTheses() {
-  const { data, error } = await supabase.from('projects_theses').select('*, library_branches(name)').order('year', { ascending: false }).order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('projects_theses').select('*, library_branches(name), programs(degree, branch_name, branch_code)').order('year', { ascending: false }).order('created_at', { ascending: false })
   if (error) throw error
   return (data ?? []) as ProjectThesisRecord[]
 }
