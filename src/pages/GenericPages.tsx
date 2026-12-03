@@ -594,7 +594,7 @@ export const ReportLost = () => {
             { header: "Accession No.", accessor: "accession_number" },
             { header: "Title", accessor: "title" },
             { header: "Author", accessor: (row: any) => row.author || "—" },
-            { header: "Branch", accessor: (row: any) => row.library_branches?.name || "—" },
+            { header: "Campus", accessor: (row: any) => row.library_branches?.name || "—" },
             { header: "Marked Lost", accessor: (row: any) => fmtDate(row.created_at) },
             { header: "Status", accessor: () => <StatusBadge status="Lost" /> },
           ]}
