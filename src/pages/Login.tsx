@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { User, Eye, EyeOff, Loader2, Mail, Lock, LogIn } from "lucide-react";
 import { InstallAppButton } from "@/components/InstallAppButton";
@@ -200,11 +200,6 @@ export default function Login() {
               </p>
             </div>
           )}
-          <div className="border-t border-slate-100 py-3 px-4 sm:px-8 text-center">
-            <Link to={isAdminLogin ? "/login" : "/adminlogin"} className="text-xs font-medium text-[#1a65f8] hover:underline">
-              {isAdminLogin ? "Student / Faculty login" : "Admin login"}
-            </Link>
-          </div>
         </div>
 
         <div className="mb-5">
