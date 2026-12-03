@@ -175,7 +175,7 @@ const AddBook = () => {
 
   const BranchPicker = () => (
     <div>
-      <Label>Branch / Campus</Label>
+      <Label>Campus</Label>
       {lockedBranchId ? (
         <p className="text-sm text-muted-foreground mt-1 px-3 py-2 bg-muted/30 rounded-md border border-border">
           {adminBranch?.branch_name}
