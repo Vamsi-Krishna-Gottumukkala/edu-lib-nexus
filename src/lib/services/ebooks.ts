@@ -9,7 +9,7 @@ export function isValidEbookUrl(value: string) {
   }
 }
 
-export async function getEbooks(filters?: { subject?: string; bookName?: string }) {
+export async function getEbooks(filters?: { subject?: string; bookName?: string; branchId?: number | null }) {
   let query = supabase
     .from('ebooks')
     .select('*')
@@ -18,18 +18,25 @@ export async function getEbooks(filters?: { subject?: string; bookName?: string 
 
   if (filters?.subject) query = query.ilike('subject_name', `%${filters.subject}%`)
   if (filters?.bookName) query = query.ilike('book_name', `%${filters.bookName}%`)
+  if (filters?.branchId != null) query = query.eq('branch_id', filters.branchId)
 
   const { data, error } = await query
   if (error) throw error
   return (data ?? []) as Ebook[]
 }
 
-export async function addEbook(ebook: Pick<Ebook, 'subject_name' | 'book_name' | 'url'>) {
+export async function addEbook(ebook: Omit<Ebook, 'id' | 'created_at' | 'library_branches'>) {
   const { data, error } = await supabase
     .from('ebooks')
     .insert(ebook)
     .select()
     .single()
+  if (error) throw error
+  return data as Ebook
+}
+
+export async function updateEbook(id: number, ebook: Partial<Omit<Ebook, 'id' | 'created_at' | 'library_branches'>>) {
+  const { data, error } = await supabase.from('ebooks').update(ebook).eq('id', id).select().single()
   if (error) throw error
   return data as Ebook
 }

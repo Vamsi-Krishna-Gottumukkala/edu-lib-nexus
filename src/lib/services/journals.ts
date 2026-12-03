@@ -11,6 +11,11 @@ export interface JournalRecord {
   cost: number | null
   bill_date: string | null
   bill_no: string | null
+  source?: 'purchased' | 'donated' | null
+  donated_by?: string | null
+  donor_email?: string | null
+  donor_phone?: string | null
+  donated_date?: string | null
   created_at: string
   url?: string
   view_count?: number

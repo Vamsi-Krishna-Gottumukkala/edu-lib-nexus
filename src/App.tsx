@@ -23,6 +23,7 @@ import AvailableBooks from "@/pages/admin/AvailableBooks";
 import AddBook from "@/pages/admin/AddBook";
 import DeleteBooks from "@/pages/admin/DeleteBooks";
 import ManageEbooks from "@/pages/admin/ManageEbooks";
+import EbookReports from "@/pages/admin/EbookReports";
 import IssueBook from "@/pages/admin/IssueBook";
 import ReturnBook from "@/pages/admin/ReturnBook";
 import TransferBook from "@/pages/admin/TransferBook";
@@ -105,6 +106,7 @@ const App = () => (
                 <Route path="/admin/add-book" element={<AddBook />} />
                 <Route path="/admin/delete-books" element={<DeleteBooks />} />
                 <Route path="/admin/ebooks" element={<ManageEbooks />} />
+                <Route path="/admin/report-ebooks" element={<EbookReports />} />
                 <Route path="/admin/issue-book" element={<IssueBook />} />
                 <Route path="/admin/return-book" element={<ReturnBook />} />
                 <Route path="/admin/transfer-book" element={<TransferBook />} />

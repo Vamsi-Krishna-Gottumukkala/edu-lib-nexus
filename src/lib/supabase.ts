@@ -125,6 +125,19 @@ export interface Ebook {
   book_name: string
   url: string
   created_at: string
+  author?: string | null
+  academic_year?: string | null
+  source?: 'purchased' | 'donated' | null
+  vendor_name?: string | null
+  bill_no?: string | null
+  bill_date?: string | null
+  donated_by?: string | null
+  donor_email?: string | null
+  donor_phone?: string | null
+  donated_date?: string | null
+  cost?: number | null
+  branch_id?: number | null
+  library_branches?: { name: string } | null
 }
 
 export interface Announcement {

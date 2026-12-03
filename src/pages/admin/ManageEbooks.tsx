@@ -1,13 +1,15 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Loader2, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, Plus, Trash2, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { DataTable } from "@/components/DataTable";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { addEbook, deleteEbook, getEbooks, isValidEbookUrl } from "@/lib/services/ebooks";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { addEbook, deleteEbook, getEbooks, isValidEbookUrl, updateEbook } from "@/lib/services/ebooks";
+import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
 export default function ManageEbooks() {
@@ -15,23 +17,43 @@ export default function ManageEbooks() {
   const [subject, setSubject] = useState("");
   const [bookName, setBookName] = useState("");
   const [url, setUrl] = useState("");
+  const { adminBranch, isSuperAdmin } = useAuth();
+  const [author, setAuthor] = useState("");
+  const [academicYear, setAcademicYear] = useState("");
+  const [source, setSource] = useState<"purchased" | "donated">("purchased");
+  const [vendor, setVendor] = useState(""); const [billNo, setBillNo] = useState(""); const [billDate, setBillDate] = useState("");
+  const [donatedBy, setDonatedBy] = useState(""); const [donorEmail, setDonorEmail] = useState(""); const [donorPhone, setDonorPhone] = useState(""); const [donatedDate, setDonatedDate] = useState(""); const [cost, setCost] = useState("");
+  const [editing, setEditing] = useState<any>(null);
 
   const { data: ebooks = [], isLoading } = useQuery<any[]>({
     queryKey: ["ebooks"],
-    queryFn: () => getEbooks(),
+    queryFn: () => getEbooks({ branchId: isSuperAdmin ? undefined : adminBranch?.branch_id }),
   });
 
   const addMutation = useMutation({
-    mutationFn: () => addEbook({
+    mutationFn: () => {
+      const record = {
       subject_name: subject.trim(),
-      book_name: bookName.trim(),
+      book_name: author.trim(),
       url: url.trim(),
-    }),
+      author: author.trim() || null, academic_year: academicYear.trim() || null, source,
+      vendor_name: source === "purchased" ? vendor.trim() || null : null,
+      bill_no: source === "purchased" ? billNo.trim() || null : null,
+      bill_date: source === "purchased" ? billDate || null : null,
+      donated_by: source === "donated" ? donatedBy.trim() || null : null,
+      donor_email: source === "donated" ? donorEmail.trim() || null : null,
+      donor_phone: source === "donated" ? donorPhone.trim() || null : null,
+      donated_date: source === "donated" ? donatedDate || null : null,
+      cost: cost ? Number(cost) : null, branch_id: isSuperAdmin ? null : adminBranch?.branch_id ?? null,
+      };
+      return editing ? updateEbook(editing.id, record) : addEbook(record);
+    },
     onSuccess: () => {
       toast.success("E-book added");
       setSubject("");
       setBookName("");
       setUrl("");
+      setAuthor(""); setAcademicYear(""); setVendor(""); setBillNo(""); setBillDate(""); setDonatedBy(""); setDonorEmail(""); setDonorPhone(""); setDonatedDate(""); setCost(""); setEditing(null);
       queryClient.invalidateQueries({ queryKey: ["ebooks"] });
     },
     onError: (error: any) => toast.error(error.message || "Could not add e-book"),
@@ -47,8 +69,8 @@ export default function ManageEbooks() {
   });
 
   function handleAdd() {
-    if (!subject.trim() || !bookName.trim() || !url.trim()) {
-      toast.error("Subject, book name, and URL are required.");
+    if (!subject.trim() || !author.trim() || !url.trim()) {
+      toast.error("Title, author, and URL are required.");
       return;
     }
     if (!isValidEbookUrl(url.trim())) {
@@ -60,26 +82,27 @@ export default function ManageEbooks() {
 
   return (
     <div className="animate-fade-in space-y-6">
-      <PageHeader title="E-Books" description="Add and manage e-book links for students" />
+      <PageHeader title="E-Books" description="Add and manage e-book acquisition and donation records" />
 
       <Card>
         <CardContent className="pt-6">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_2fr_auto] xl:items-end">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:items-end">
             <div>
-              <Label htmlFor="ebook-subject">Subject</Label>
-              <Input id="ebook-subject" className="mt-1" placeholder="e.g. Data Structures" value={subject} onChange={e => setSubject(e.target.value)} />
+              <Label htmlFor="ebook-subject">Title</Label>
+              <Input id="ebook-subject" className="mt-1" placeholder="E-book title" value={subject} onChange={e => setSubject(e.target.value)} />
             </div>
             <div>
-              <Label htmlFor="ebook-name">Book name</Label>
-              <Input id="ebook-name" className="mt-1" placeholder="e.g. Introduction to Algorithms" value={bookName} onChange={e => setBookName(e.target.value)} />
+              <Label htmlFor="ebook-name">Author</Label>
+              <Input id="ebook-name" className="mt-1" placeholder="Author name" value={author} onChange={e => setAuthor(e.target.value)} />
             </div>
-            <div>
-              <Label htmlFor="ebook-url">E-book URL</Label>
-              <Input id="ebook-url" className="mt-1" placeholder="https://example.com/book" value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => e.key === "Enter" && handleAdd()} />
-            </div>
+            <div><Label>Academic Year</Label><Input className="mt-1" value={academicYear} onChange={e => setAcademicYear(e.target.value)} placeholder="2025-2026"/></div>
+            <div><Label>Source</Label><Select value={source} onValueChange={value => setSource(value as "purchased" | "donated")}><SelectTrigger className="mt-1"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="purchased">Purchased</SelectItem><SelectItem value="donated">Donated</SelectItem></SelectContent></Select></div>
+            {source === "purchased" ? <><div><Label>Vendor Name</Label><Input value={vendor} onChange={e => setVendor(e.target.value)}/></div><div><Label>Bill Number</Label><Input value={billNo} onChange={e => setBillNo(e.target.value)}/></div><div><Label>Bill Date</Label><Input type="date" value={billDate} onChange={e => setBillDate(e.target.value)}/></div></> : <><div><Label>Donated By</Label><Input value={donatedBy} onChange={e => setDonatedBy(e.target.value)}/></div><div><Label>Email</Label><Input type="email" value={donorEmail} onChange={e => setDonorEmail(e.target.value)}/></div><div><Label>Phone Number</Label><Input value={donorPhone} onChange={e => setDonorPhone(e.target.value)}/></div><div><Label>Donated Date</Label><Input type="date" value={donatedDate} onChange={e => setDonatedDate(e.target.value)}/></div></>}
+            <div><Label>Cost</Label><Input type="number" min="0" step="0.01" value={cost} onChange={e => setCost(e.target.value)}/></div>
+            <div><Label>E-Book URL</Label><Input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com/book"/></div>
             <Button onClick={handleAdd} disabled={addMutation.isPending} className="gap-2">
               {addMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              Add E-Book
+              {editing ? "Update E-Book" : "Add E-Book"}
             </Button>
           </div>
         </CardContent>
@@ -90,8 +113,14 @@ export default function ManageEbooks() {
       ) : (
         <DataTable
           columns={[
-            { header: "Subject", accessor: "subject_name" },
-            { header: "Book name", accessor: "book_name" },
+            { header: "Title", accessor: "subject_name" },
+            { header: "Author", accessor: (row: any) => row.author || row.book_name || "—" },
+            { header: "Academic Year", accessor: (row: any) => row.academic_year || "—" },
+            { header: "Source", accessor: (row: any) => row.source || "—" },
+            {
+              header: "Edit",
+              accessor: (row: any) => <Button variant="ghost" size="sm" onClick={() => { setEditing(row); setSubject(row.subject_name || ""); setAuthor(row.author || row.book_name || ""); setAcademicYear(row.academic_year || ""); setSource(row.source || "purchased"); setVendor(row.vendor_name || ""); setBillNo(row.bill_no || ""); setBillDate(row.bill_date || ""); setDonatedBy(row.donated_by || ""); setDonorEmail(row.donor_email || ""); setDonorPhone(row.donor_phone || ""); setDonatedDate(row.donated_date || ""); setCost(row.cost?.toString() || ""); setUrl(row.url || ""); }}><Pencil className="h-4 w-4"/></Button>,
+            },
             {
               header: "Link",
               accessor: (row: any) => isValidEbookUrl(row.url) ? (

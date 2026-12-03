@@ -70,11 +70,16 @@ type JournalFormValues = {
   cost: string;
   bill_date: string;
   bill_no: string;
+  source: "purchased" | "donated";
+  donated_by: string;
+  donor_email: string;
+  donor_phone: string;
+  donated_date: string;
 };
 
 const emptyJournalForm = (): JournalFormValues => ({
   branch_id: null, subject: "", journal_name: "", url: "", academic_year: "",
-  author: "", purchase_from: "", cost: "", bill_date: "", bill_no: "",
+  author: "", purchase_from: "", cost: "", bill_date: "", bill_no: "", source: "purchased", donated_by: "", donor_email: "", donor_phone: "", donated_date: "",
 });
 
 const JournalForm = ({ eJournal, branchId, initialValues, onSubmit, isPending }: {
@@ -109,10 +114,9 @@ const JournalForm = ({ eJournal, branchId, initialValues, onSubmit, isPending }:
       {eJournal && <div><Label>Journal URL *</Label><Input value={form.url} onChange={e => update("url", e.target.value)} placeholder="https://..." /></div>}
       <div><Label>Academic Year</Label><Input value={form.academic_year} onChange={e => update("academic_year", e.target.value)} placeholder="2025-26" /></div>
       <div><Label>Author</Label><Input value={form.author} onChange={e => update("author", e.target.value)} /></div>
-      <div><Label>Purchased From</Label><Input value={form.purchase_from} onChange={e => update("purchase_from", e.target.value)} /></div>
+      <div><Label>Source *</Label><Select value={form.source} onValueChange={value => update("source", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="purchased">Purchased</SelectItem><SelectItem value="donated">Donated</SelectItem></SelectContent></Select></div>
+      {form.source === "purchased" ? <><div><Label>Vendor Name</Label><Input value={form.purchase_from} onChange={e => update("purchase_from", e.target.value)} /></div><div><Label>Bill Number</Label><Input value={form.bill_no} onChange={e => update("bill_no", e.target.value)} /></div><div><Label>Bill Date</Label><Input type="date" value={form.bill_date} onChange={e => update("bill_date", e.target.value)} /></div></> : <><div><Label>Donated By</Label><Input value={form.donated_by} onChange={e => update("donated_by", e.target.value)} /></div><div><Label>Email</Label><Input type="email" value={form.donor_email} onChange={e => update("donor_email", e.target.value)} /></div><div><Label>Phone Number</Label><Input value={form.donor_phone} onChange={e => update("donor_phone", e.target.value)} /></div><div><Label>Donated Date</Label><Input type="date" value={form.donated_date} onChange={e => update("donated_date", e.target.value)} /></div></>}
       <div><Label>Cost</Label><Input type="number" min="0" step="0.01" value={form.cost} onChange={e => update("cost", e.target.value)} /></div>
-      <div><Label>Bill Date</Label><Input type="date" value={form.bill_date} onChange={e => update("bill_date", e.target.value)} /></div>
-      <div><Label>Bill No.</Label><Input value={form.bill_no} onChange={e => update("bill_no", e.target.value)} /></div>
     </div>
     <Button type="submit" disabled={isPending}><Plus className="w-4 h-4 mr-1" />{isPending ? "Saving..." : `${initialValues ? "Save" : "Add"} ${eJournal ? "E-Journal" : "Journal"}`}</Button>
   </form>;
@@ -124,10 +128,15 @@ const journalPayload = (values: JournalFormValues) => ({
   journal_name: values.journal_name,
   academic_year: values.academic_year || null,
   author: values.author || null,
-  purchase_from: values.purchase_from || null,
+  purchase_from: values.source === "purchased" ? values.purchase_from || null : null,
   cost: values.cost ? Number(values.cost) : null,
-  bill_date: values.bill_date || null,
-  bill_no: values.bill_no || null,
+  bill_date: values.source === "purchased" ? values.bill_date || null : null,
+  bill_no: values.source === "purchased" ? values.bill_no || null : null,
+  source: values.source,
+  donated_by: values.source === "donated" ? values.donated_by || null : null,
+  donor_email: values.source === "donated" ? values.donor_email || null : null,
+  donor_phone: values.source === "donated" ? values.donor_phone || null : null,
+  donated_date: values.source === "donated" ? values.donated_date || null : null,
 });
 
 const JournalTable = ({ journals, eJournal, onDelete, onEdit }: { journals: any[]; eJournal: boolean; onDelete?: (id: number) => void; onEdit?: (journal: any) => void }) => <DataTable columns={[
@@ -166,7 +175,7 @@ const ManageJournalRecords = ({ eJournal }: { eJournal: boolean }) => {
     onSuccess: () => { toast.success(`${eJournal ? "E-Journal" : "Journal"} updated`); setEditingJournal(null); queryClient.invalidateQueries({ queryKey }); },
     onError: (error: any) => toast.error(error.message || "Could not update journal"),
   });
-  const formValues = editingJournal ? { ...emptyJournalForm(), ...editingJournal, cost: editingJournal.cost == null ? "" : String(editingJournal.cost), url: editingJournal.url || "" } : undefined;
+  const formValues = editingJournal ? { ...emptyJournalForm(), ...editingJournal, source: editingJournal.source || "purchased", cost: editingJournal.cost == null ? "" : String(editingJournal.cost), url: editingJournal.url || "", donated_date: editingJournal.donated_date || "" } : undefined;
   return <div className="animate-fade-in">
     <PageHeader title={eJournal ? "E-Journals" : "Journals"} description={eJournal ? "Manage online journals available to students and faculty" : "Maintain physical journal purchase records"} />
     <JournalForm key={editingJournal?.id || "new"} eJournal={eJournal} branchId={branchId} initialValues={formValues} onSubmit={values => editingJournal ? editMutation.mutate(values) : addMutation.mutate(values)} isPending={editingJournal ? editMutation.isPending : addMutation.isPending} />
@@ -200,35 +209,40 @@ export const JournalInventoryReport = () => {
   const { adminBranch, isSuperAdmin } = useAuth();
   const branchId = isSuperAdmin ? null : (adminBranch?.branch_id ?? null);
   const [activeType, setActiveType] = useState<"journals" | "e-journals">("journals");
+  const [source, setSource] = useState<"purchased" | "donated">("purchased");
   const [subject, setSubject] = useState("");
   const [year, setYear] = useState("all");
-  const [purchaseFrom, setPurchaseFrom] = useState("all");
+  const [purchaseFrom, setPurchaseFrom] = useState("");
+  const [billNo, setBillNo] = useState("");
+  const [donor, setDonor] = useState("");
   const [minCost, setMinCost] = useState("");
   const [maxCost, setMaxCost] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const { data: eJournals = [], isLoading: loadingE } = useQuery({ queryKey: ["e-journals-report-data", branchId], queryFn: () => getEJournals({ branch_id: branchId }) });
   const { data: journals = [], isLoading: loadingJ } = useQuery({ queryKey: ["journals-report-data", branchId], queryFn: () => getJournals({ branch_id: branchId }) });
-  const exportRecords = (items: any[], type: string) => exportToCSV(items.map(row => ({ Type: type, Branch: row.library_branches?.name || "All branches", Subject: row.subject, Journal: row.journal_name, Author: row.author || "", "Purchased From": row.purchase_from || "", "Academic Year": row.academic_year || "", URL: row.url || "", Cost: row.cost ?? "", "Bill Date": row.bill_date || "", "Bill No": row.bill_no || "" })), `${type.toLowerCase().replace(/\s+/g, "-")}-report.csv`);
+  const exportRecords = (items: any[], type: string) => exportToCSV(items.map(row => ({ Type: type, Source: source, Branch: row.library_branches?.name || "All branches", Subject: row.subject, Journal: row.journal_name, Author: row.author || "", "Purchased From": row.purchase_from || "", "Bill No": row.bill_no || "", "Bill Date": row.bill_date || "", "Donated By": row.donated_by || "", "Donor Email": row.donor_email || "", "Donor Phone": row.donor_phone || "", "Donated Date": row.donated_date || "", "Academic Year": row.academic_year || "", URL: row.url || "", Cost: row.cost ?? "" })), `${type.toLowerCase().replace(/\s+/g, "-")}-${source}-report.csv`);
   const isLoading = loadingE || loadingJ;
   const rows = activeType === "journals" ? journals : eJournals;
   const scopedRows = rows.filter((row: any) => isSuperAdmin || row.branch_id === branchId);
   const years = [...new Set(scopedRows.map((row: any) => row.academic_year).filter(Boolean))].sort();
-  const vendors = [...new Set(scopedRows.map((row: any) => row.purchase_from).filter(Boolean))].sort();
-  const filteredRows = scopedRows.filter((row: any) => (!subject || row.subject === subject) && (year === "all" || row.academic_year === year) && (purchaseFrom === "all" || row.purchase_from === purchaseFrom) && (minCost === "" || Number(row.cost ?? 0) >= Number(minCost)) && (maxCost === "" || Number(row.cost ?? 0) <= Number(maxCost)) && (!dateFrom || (row.bill_date && row.bill_date >= dateFrom)) && (!dateTo || (row.bill_date && row.bill_date <= dateTo)));
+  const filteredRows = scopedRows.filter((row: any) => row.source === source && (!subject || row.subject === subject) && (year === "all" || row.academic_year === year) && (source === "purchased" ? (!purchaseFrom || row.purchase_from?.toLowerCase().includes(purchaseFrom.toLowerCase())) && (!billNo || row.bill_no?.toLowerCase().includes(billNo.toLowerCase())) : (!donor || row.donated_by?.toLowerCase().includes(donor.toLowerCase()))) && (minCost === "" || Number(row.cost ?? 0) >= Number(minCost)) && (maxCost === "" || Number(row.cost ?? 0) <= Number(maxCost)) && (!(source === "purchased" ? dateFrom : dateFrom) || ((source === "purchased" ? row.bill_date : row.donated_date) && (source === "purchased" ? row.bill_date : row.donated_date) >= dateFrom)) && (!dateTo || ((source === "purchased" ? row.bill_date : row.donated_date) && (source === "purchased" ? row.bill_date : row.donated_date) <= dateTo)));
   return <div className="animate-fade-in"><PageHeader title="Journal Inventory Report" description="Filter and export journal catalog records" />
     <div role="tablist" aria-label="Journal report type" className="mb-5 inline-flex rounded-lg border border-border bg-muted/60 p-1">
       <button role="tab" aria-selected={activeType === "journals"} onClick={() => setActiveType("journals")} className={`rounded-md px-4 py-2 text-sm font-medium ${activeType === "journals" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Journals</button>
       <button role="tab" aria-selected={activeType === "e-journals"} onClick={() => setActiveType("e-journals")} className={`rounded-md px-4 py-2 text-sm font-medium ${activeType === "e-journals" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>E-Journals</button>
     </div>
+    <div role="tablist" aria-label="Acquisition type" className="mb-5 inline-flex rounded-lg border border-border bg-muted/60 p-1">
+      {(["purchased", "donated"] as const).map(value => <button key={value} role="tab" aria-selected={source === value} onClick={() => setSource(value)} className={`rounded-md px-4 py-2 text-sm font-medium capitalize ${source === value ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{value}</button>)}
+    </div>
     <div className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-border/60 bg-card p-4">
       <div><Label htmlFor="journal-report-subject">Subject</Label><Select value={subject || "all"} onValueChange={value => setSubject(value === "all" ? "" : value)}><SelectTrigger id="journal-report-subject" className="mt-1 w-44"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All subjects</SelectItem>{[...new Set(scopedRows.map((row: any) => row.subject).filter(Boolean))].map((value: string) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="journal-report-year">Academic year</Label><Select value={year} onValueChange={setYear}><SelectTrigger id="journal-report-year" className="mt-1 w-44"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All years</SelectItem>{years.map((value: string) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label htmlFor="journal-report-vendor">Purchased from</Label><Select value={purchaseFrom} onValueChange={setPurchaseFrom}><SelectTrigger id="journal-report-vendor" className="mt-1 w-44"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All sources</SelectItem>{vendors.map((value: string) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+      {source === "purchased" ? <><div><Label>Vendor name</Label><Input value={purchaseFrom} onChange={event => setPurchaseFrom(event.target.value)} placeholder="Any vendor"/></div><div><Label>Bill number</Label><Input value={billNo} onChange={event => setBillNo(event.target.value)} placeholder="Any bill"/></div></> : <div><Label>Donated by</Label><Input value={donor} onChange={event => setDonor(event.target.value)} placeholder="Any donor"/></div>}
       <div><Label htmlFor="journal-report-min-cost">Min cost</Label><Input id="journal-report-min-cost" type="number" min="0" className="mt-1 w-28" value={minCost} onChange={event => setMinCost(event.target.value)} placeholder="0"/></div>
       <div><Label htmlFor="journal-report-max-cost">Max cost</Label><Input id="journal-report-max-cost" type="number" min="0" className="mt-1 w-28" value={maxCost} onChange={event => setMaxCost(event.target.value)} placeholder="Any"/></div>
-      <div><Label htmlFor="journal-report-date-from">Bill date from</Label><Input id="journal-report-date-from" type="date" className="mt-1" value={dateFrom} onChange={event => setDateFrom(event.target.value)}/></div>
-      <div><Label htmlFor="journal-report-date-to">Bill date to</Label><Input id="journal-report-date-to" type="date" className="mt-1" value={dateTo} onChange={event => setDateTo(event.target.value)}/></div>
+      <div><Label htmlFor="journal-report-date-from">{source === "purchased" ? "Bill date from" : "Donation date from"}</Label><Input id="journal-report-date-from" type="date" className="mt-1" value={dateFrom} onChange={event => setDateFrom(event.target.value)}/></div>
+      <div><Label htmlFor="journal-report-date-to">{source === "purchased" ? "Bill date to" : "Donation date to"}</Label><Input id="journal-report-date-to" type="date" className="mt-1" value={dateTo} onChange={event => setDateTo(event.target.value)}/></div>
       <Button variant="outline" disabled={isLoading || filteredRows.length === 0} onClick={() => exportRecords(filteredRows, activeType === "journals" ? "Journal" : "E-Journal")}>Download filtered CSV</Button>
     </div>
     {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin"/></div> : <DataTable columns={[{ header: "Campus", accessor: (row: any) => row.library_branches?.name || "All campuses" }, { header: "Subject", accessor: "subject" }, { header: "Journal", accessor: "journal_name" }, { header: "Author", accessor: (row: any) => row.author || "—" }, { header: "Purchased From", accessor: (row: any) => row.purchase_from || "—" }, { header: "Academic Year", accessor: (row: any) => row.academic_year || "—" }, { header: "Cost", accessor: (row: any) => row.cost == null ? "—" : `₹${Number(row.cost).toLocaleString()}` }, { header: "Bill Date", accessor: (row: any) => row.bill_date || "—" }, { header: "Bill No.", accessor: (row: any) => row.bill_no || "—" }]} data={filteredRows} emptyMessage="No journal records match the selected filters"/>}
