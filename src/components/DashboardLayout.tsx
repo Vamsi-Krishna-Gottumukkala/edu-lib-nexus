@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Link, Outlet, useNavigate } from "react-router-dom";
-import { Menu, Bell, Search, X, Loader2, LayoutDashboard } from "lucide-react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Menu, Bell, Search, X, Loader2, LogOut, ArrowLeft } from "lucide-react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { adminNav, studentNav } from "@/lib/navigation";
@@ -16,15 +16,34 @@ export const DashboardLayout = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
-  const { role, isSuperAdmin } = useAuth();
+  const { role, isSuperAdmin, signOut } = useAuth();
   const isAdmin = role === "admin";
   const navigate = useNavigate();
+  const location = useLocation();
   // Branch admins cannot see or access Branch Control — filter it out
   const rawNav = isAdmin ? adminNav : studentNav;
   const filterNav = (items: typeof rawNav): typeof rawNav => items
     .filter(item => isSuperAdmin || !isAdmin || item.title !== "Branch Control")
     .map(item => item.children ? { ...item, children: filterNav(item.children) } : item);
   const navItems = filterNav(rawNav);
+  const currentPath = location.pathname;
+  const findAdminTrail = (items: typeof adminNav, trail: typeof adminNav = []): typeof adminNav | null => {
+    for (const item of items) {
+      const nextTrail = [...trail, item];
+      if (item.url === currentPath) return nextTrail;
+      if (item.children) {
+        const found = findAdminTrail(item.children, nextTrail);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  const adminTrail = isAdmin ? findAdminTrail(navItems) : null;
+  const adminParent = adminTrail?.length && !adminTrail[adminTrail.length - 1].children?.length
+    ? adminTrail[adminTrail.length - 2]
+    : null;
+  const adminParentPath = adminTrail?.slice(0, -1).filter(item => !item.url).map(item => item.title.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")) || [];
+  const adminBackUrl = adminParentPath.length ? `/admin/section/${adminParentPath.join("/")}` : "/admin";
   const searchRef = useRef<HTMLDivElement>(null);
 
   // Load real announcements from Supabase (active only)
@@ -108,7 +127,6 @@ export const DashboardLayout = () => {
             >
               <Menu className="h-4 w-4" />
             </Button>}
-            {isAdmin && <Link to="/admin" className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-primary hover:bg-primary/10"><LayoutDashboard className="h-4 w-4" /><span className="hidden sm:inline">Admin Dashboard</span></Link>}
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <img
                 src="/gvplogo.png"
@@ -168,12 +186,8 @@ export const DashboardLayout = () => {
               )}
             </div>
             <InstallAppButton compact />
-            <Button variant="ghost" size="icon" className="h-8 w-8 relative">
-              <Bell className="h-4 w-4" />
-              {announcements.length > 0 && (
-                <span className="absolute top-1 right-1 w-2 h-2 bg-destructive rounded-full" />
-              )}
-            </Button>
+            {isAdmin && <Button variant="outline" size="sm" className="gap-2" onClick={async () => { await signOut(); navigate("/login", { replace: true }); }}><LogOut className="h-4 w-4"/><span>Logout</span></Button>}
+            {!isAdmin && <Button variant="ghost" size="icon" className="h-8 w-8 relative" aria-label="Notifications"><Bell className="h-4 w-4"/>{announcements.length > 0 && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-destructive"/>}</Button>}
           </div>
         </header>
 
@@ -192,6 +206,7 @@ export const DashboardLayout = () => {
 
         {/* Content */}
         <main id="main-scroll-container" className="flex-1 overflow-y-auto p-3 sm:p-6 bg-background">
+          {isAdmin && adminParent && <div className="mb-4"><Link to={adminBackUrl} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><ArrowLeft className="h-4 w-4"/>Back to {adminParent.title}</Link></div>}
           <Outlet />
         </main>
       </div>
