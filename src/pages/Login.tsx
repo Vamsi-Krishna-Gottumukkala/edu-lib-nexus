@@ -36,16 +36,25 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      try {
-        await signInStudent(idInput);
-        navigate("/student");
-        return;
-      } catch (studentErr: any) {
+      if (idInput.trim().toUpperCase().startsWith("GVP/")) {
         try {
           await signInFaculty(idInput);
           navigate("/student");
           return;
-        } catch (facultyErr: any) {
+        } catch {
+          throw new Error("Invalid faculty number.");
+        }
+      }
+      try {
+        await signInStudent(idInput);
+        navigate("/student");
+        return;
+      } catch {
+        try {
+          await signInFaculty(idInput);
+          navigate("/student");
+          return;
+        } catch {
           throw new Error("Invalid Roll Number or Faculty Number.");
         }
       }

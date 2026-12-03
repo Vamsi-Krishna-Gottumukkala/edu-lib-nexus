@@ -204,7 +204,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       throw new Error("Invalid roll number. Student not found.");
     }
     const student: StudentSession = data[0];
+    localStorage.removeItem(FACULTY_SESSION_KEY);
     localStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(student));
+    setFacultyData(null);
     setRole("student");
     setUserName(student.user_name);
     setUserId(student.user_id);
@@ -230,7 +232,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       designation: data.designation,
       branch_id: data.branch_id,
     };
+    localStorage.removeItem(STUDENT_SESSION_KEY);
     localStorage.setItem(FACULTY_SESSION_KEY, JSON.stringify(faculty));
+    setStudentData(null);
     setRole("faculty");
     setUserName(faculty.user_name);
     setUserId(faculty.user_id);

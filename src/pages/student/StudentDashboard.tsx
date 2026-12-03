@@ -14,7 +14,7 @@ import { getPapers } from "@/lib/services/papers";
 const StudentDashboard = () => {
   const { userId, userName, studentData, role, facultyData } = useAuth();
   const branchId = studentData?.branch_id ?? facultyData?.branch_id ?? null;
-  const isFaculty = role === "faculty";
+  const isFaculty = role === "faculty" || userId.trim().toUpperCase().startsWith("GVP/");
 
   const { data: myBooks = [], isLoading: booksLoading } = useQuery({
     queryKey: ["student-issued", userId],
