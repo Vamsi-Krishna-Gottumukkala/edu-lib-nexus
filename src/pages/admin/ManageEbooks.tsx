@@ -16,9 +16,9 @@ export default function ManageEbooks() {
   const [bookName, setBookName] = useState("");
   const [url, setUrl] = useState("");
 
-  const { data: ebooks = [], isLoading } = useQuery({
+  const { data: ebooks = [], isLoading } = useQuery<any[]>({
     queryKey: ["ebooks"],
-    queryFn: getEbooks,
+    queryFn: () => getEbooks(),
   });
 
   const addMutation = useMutation({
