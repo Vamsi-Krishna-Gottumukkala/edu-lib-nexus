@@ -37,10 +37,9 @@ const StudentDashboard = () => {
 
   return (
     <div className="animate-fade-in">
-      <PageHeader
-        title={isFaculty ? "Faculty Dashboard" : "Student Dashboard"}
-        description={`Welcome back, ${userName || (isFaculty ? "Faculty" : "Student")}`}
-      />
+      <div className="mb-6">
+        <h1 className="text-4xl font-bold text-foreground">Welcome to the Library, {userName || (isFaculty ? "Faculty" : "Student")}</h1>
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatsCard title="Books Issued" value={myBooks.length} icon={BookOpen} color="primary" />
