@@ -79,6 +79,7 @@ export const adminNav: NavItem[] = [
         { title: "Withdraw Books", url: "/admin/report-withdrawn", icon: XCircle },
         { title: "Transferred Books", url: "/admin/report-transferred", icon: ArrowLeftRight },
         { title: "E-Journal Views", url: "/admin/report-e-journals", icon: Newspaper },
+        { title: "Journal Inventory", url: "/admin/report-journal-inventory", icon: Newspaper },
       ]},
       { title: "Attendance Reports", icon: Clock, children: [
         { title: "Attendance Report", url: "/admin/attendance-report", icon: BarChart3 },

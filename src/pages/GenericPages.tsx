@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { DataTable } from "@/components/DataTable";
 import { StatsCard } from "@/components/StatsCard";
@@ -33,6 +33,31 @@ import { getBranches, addBranch, getBranchStats } from "@/lib/services/branches"
 import { getUsers, getTotalUserCount } from "@/lib/services/users";
 import { getSettings, updateSettings } from "@/lib/services/settings";
 import { supabase } from "@/lib/supabase";
+
+const MultiCheckboxFilter = ({ label, options, selected, onChange }: { label: string; options: string[]; selected: string[]; onChange: (value: string[]) => void }) => {
+  const root = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOnOutsideClick = (event: MouseEvent) => { if (root.current && !root.current.contains(event.target as Node)) root.current.open = false; };
+    document.addEventListener("click", closeOnOutsideClick);
+    return () => document.removeEventListener("click", closeOnOutsideClick);
+  }, []);
+  return <details ref={root} className="group relative min-w-40">
+    <summary className="flex h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-input bg-background px-3 text-sm shadow-sm transition hover:border-primary/60 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="font-medium">{label}{selected.length ? ` (${selected.length})` : ""}</span><span className="text-muted-foreground transition group-open:rotate-180" aria-hidden="true">▾</span></summary>
+    <div className="absolute left-0 top-full z-30 mt-1 max-h-64 w-64 overflow-auto rounded-lg border border-border bg-popover p-2 shadow-lg">
+      {selected.length > 0 && <button type="button" className="mb-1 w-full rounded px-2 py-1 text-left text-xs text-primary hover:bg-muted" onClick={() => onChange([])}>Clear selection</button>}
+      {options.map(option => <label key={option} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted"><input type="checkbox" checked={selected.includes(option)} onChange={event => onChange(event.target.checked ? [...selected, option] : selected.filter(value => value !== option))}/><span>{option}</span></label>)}
+      {options.length === 0 && <p className="p-2 text-sm text-muted-foreground">No options available</p>}
+    </div>
+  </details>;
+};
+
+const PaperFilterBar = ({ papers, filters, setFilters }: { papers: any[]; filters: Record<string, string[]>; setFilters: (filters: Record<string, string[]>) => void }) => {
+  const fields = [{ key: "subject_name", label: "Subject", get: (paper: any) => paper.subject_name }, { key: "department", label: "Department", get: (paper: any) => paper.department }, { key: "semester", label: "Semester", get: (paper: any) => paper.semester }, { key: "exam_type", label: "Exam", get: (paper: any) => paper.exam_type }, { key: "academic_year", label: "Year", get: (paper: any) => paper.academic_year }];
+  return <div className="mb-6 flex flex-wrap gap-3">{fields.map(field => {
+    const options = [...new Set(papers.map(field.get).filter(value => value != null && String(value).trim() !== "").map(String))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return <MultiCheckboxFilter key={field.key} label={field.label} options={options} selected={filters[field.key] || []} onChange={values => setFilters({ ...filters, [field.key]: values })}/>;
+  })}</div>;
+};
 
 type JournalFormValues = {
   branch_id: number | null;
@@ -156,15 +181,58 @@ export const ManageJournals = () => <ManageJournalRecords eJournal={false} />;
 export const BrowseJournals = () => {
   const { studentData, facultyData, userId, role } = useAuth();
   const branchId = studentData?.branch_id ?? facultyData?.branch_id ?? null;
+  const [search, setSearch] = useState("");
   const queryClient = useQueryClient();
   const { data: eJournals = [], isLoading: eLoading } = useQuery({ queryKey: ["e-journals", branchId], queryFn: () => getEJournals({ branch_id: branchId }) });
   const { data: journals = [], isLoading: jLoading } = useQuery({ queryKey: ["journals", branchId], queryFn: () => getJournals({ branch_id: branchId }) });
+  const matchesSearch = (journal: any) => `${journal.subject || ""} ${journal.journal_name || ""}`.toLowerCase().includes(search.trim().toLowerCase());
+  const filteredEJournals = eJournals.filter(matchesSearch);
+  const filteredJournals = journals.filter(matchesSearch);
   const openEJournal = async (journal: any) => {
     window.open(journal.url, "_blank", "noopener,noreferrer");
     try { await recordEJournalView(journal.id, userId, role || "student"); queryClient.invalidateQueries({ queryKey: ["e-journal-report"] }); } catch (error) { console.error("Could not record journal view", error); }
   };
   const cards = (items: any[], eJournal: boolean) => <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">{items.map((journal: any) => <div key={`${eJournal ? "e" : "j"}-${journal.id}`} className="bg-card rounded-xl p-5 border border-border/50 card-shadow"><div className="flex items-start gap-3"><div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0"><Newspaper className="h-5 w-5 text-primary" /></div><div className="min-w-0"><h3 className="font-semibold text-card-foreground text-sm">{journal.journal_name}</h3><p className="text-xs text-muted-foreground">{journal.subject} · {journal.academic_year || "Year not specified"}</p><p className="text-xs text-muted-foreground mt-1">{journal.library_branches?.name || "All branches"}</p></div></div>{eJournal ? <Button variant="outline" className="w-full mt-4" size="sm" onClick={() => openEJournal(journal)}><ExternalLink className="h-3.5 w-3.5 mr-1" />Open</Button> : <div className="mt-4 text-xs text-muted-foreground">Available as a library record</div>}</div>)}</div>;
-  return <div className="animate-fade-in"><PageHeader title="Journals" description="Browse electronic journals and library journal records" /><h2 className="text-lg font-semibold mb-3">E-Journals</h2>{eLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : eJournals.length ? cards(eJournals, true) : <p className="text-muted-foreground mb-8">No e-journals available.</p>}<h2 className="text-lg font-semibold mt-10 mb-3">Journals</h2>{jLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : journals.length ? cards(journals, false) : <p className="text-muted-foreground">No journal records available.</p>}</div>;
+  return <div className="animate-fade-in"><PageHeader title="Journals" description="Browse electronic journals and library journal records" /><div className="mb-6 max-w-md"><Input aria-label="Search journals" placeholder="Search by journal name or subject" value={search} onChange={event => setSearch(event.target.value)} /></div><h2 className="text-lg font-semibold mb-3">E-Journals</h2>{eLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : filteredEJournals.length ? cards(filteredEJournals, true) : <p className="text-muted-foreground mb-8">No matching e-journals available.</p>}<h2 className="text-lg font-semibold mt-10 mb-3">Journals</h2>{jLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : filteredJournals.length ? cards(filteredJournals, false) : <p className="text-muted-foreground">No matching journal records.</p>}</div>;
+};
+
+export const JournalInventoryReport = () => {
+  const { adminBranch, isSuperAdmin } = useAuth();
+  const branchId = isSuperAdmin ? null : (adminBranch?.branch_id ?? null);
+  const [activeType, setActiveType] = useState<"journals" | "e-journals">("journals");
+  const [subject, setSubject] = useState("");
+  const [year, setYear] = useState("all");
+  const [purchaseFrom, setPurchaseFrom] = useState("all");
+  const [minCost, setMinCost] = useState("");
+  const [maxCost, setMaxCost] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const { data: eJournals = [], isLoading: loadingE } = useQuery({ queryKey: ["e-journals-report-data", branchId], queryFn: () => getEJournals({ branch_id: branchId }) });
+  const { data: journals = [], isLoading: loadingJ } = useQuery({ queryKey: ["journals-report-data", branchId], queryFn: () => getJournals({ branch_id: branchId }) });
+  const exportRecords = (items: any[], type: string) => exportToCSV(items.map(row => ({ Type: type, Branch: row.library_branches?.name || "All branches", Subject: row.subject, Journal: row.journal_name, Author: row.author || "", "Purchased From": row.purchase_from || "", "Academic Year": row.academic_year || "", URL: row.url || "", Cost: row.cost ?? "", "Bill Date": row.bill_date || "", "Bill No": row.bill_no || "" })), `${type.toLowerCase().replace(/\s+/g, "-")}-report.csv`);
+  const isLoading = loadingE || loadingJ;
+  const rows = activeType === "journals" ? journals : eJournals;
+  const scopedRows = rows.filter((row: any) => isSuperAdmin || row.branch_id === branchId);
+  const years = [...new Set(scopedRows.map((row: any) => row.academic_year).filter(Boolean))].sort();
+  const vendors = [...new Set(scopedRows.map((row: any) => row.purchase_from).filter(Boolean))].sort();
+  const filteredRows = scopedRows.filter((row: any) => (!subject || row.subject === subject) && (year === "all" || row.academic_year === year) && (purchaseFrom === "all" || row.purchase_from === purchaseFrom) && (minCost === "" || Number(row.cost ?? 0) >= Number(minCost)) && (maxCost === "" || Number(row.cost ?? 0) <= Number(maxCost)) && (!dateFrom || (row.bill_date && row.bill_date >= dateFrom)) && (!dateTo || (row.bill_date && row.bill_date <= dateTo)));
+  return <div className="animate-fade-in"><PageHeader title="Journal Inventory Report" description="Filter and export journal catalog records" />
+    <div role="tablist" aria-label="Journal report type" className="mb-5 inline-flex rounded-lg border border-border bg-muted/60 p-1">
+      <button role="tab" aria-selected={activeType === "journals"} onClick={() => setActiveType("journals")} className={`rounded-md px-4 py-2 text-sm font-medium ${activeType === "journals" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Journals</button>
+      <button role="tab" aria-selected={activeType === "e-journals"} onClick={() => setActiveType("e-journals")} className={`rounded-md px-4 py-2 text-sm font-medium ${activeType === "e-journals" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>E-Journals</button>
+    </div>
+    <div className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-border/60 bg-card p-4">
+      <div><Label htmlFor="journal-report-subject">Subject</Label><Select value={subject || "all"} onValueChange={value => setSubject(value === "all" ? "" : value)}><SelectTrigger id="journal-report-subject" className="mt-1 w-44"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All subjects</SelectItem>{[...new Set(scopedRows.map((row: any) => row.subject).filter(Boolean))].map((value: string) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label htmlFor="journal-report-year">Academic year</Label><Select value={year} onValueChange={setYear}><SelectTrigger id="journal-report-year" className="mt-1 w-44"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All years</SelectItem>{years.map((value: string) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label htmlFor="journal-report-vendor">Purchased from</Label><Select value={purchaseFrom} onValueChange={setPurchaseFrom}><SelectTrigger id="journal-report-vendor" className="mt-1 w-44"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All sources</SelectItem>{vendors.map((value: string) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label htmlFor="journal-report-min-cost">Min cost</Label><Input id="journal-report-min-cost" type="number" min="0" className="mt-1 w-28" value={minCost} onChange={event => setMinCost(event.target.value)} placeholder="0"/></div>
+      <div><Label htmlFor="journal-report-max-cost">Max cost</Label><Input id="journal-report-max-cost" type="number" min="0" className="mt-1 w-28" value={maxCost} onChange={event => setMaxCost(event.target.value)} placeholder="Any"/></div>
+      <div><Label htmlFor="journal-report-date-from">Bill date from</Label><Input id="journal-report-date-from" type="date" className="mt-1" value={dateFrom} onChange={event => setDateFrom(event.target.value)}/></div>
+      <div><Label htmlFor="journal-report-date-to">Bill date to</Label><Input id="journal-report-date-to" type="date" className="mt-1" value={dateTo} onChange={event => setDateTo(event.target.value)}/></div>
+      <Button variant="outline" disabled={isLoading || filteredRows.length === 0} onClick={() => exportRecords(filteredRows, activeType === "journals" ? "Journal" : "E-Journal")}>Download filtered CSV</Button>
+    </div>
+    {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin"/></div> : <DataTable columns={[{ header: "Campus", accessor: (row: any) => row.library_branches?.name || "All campuses" }, { header: "Subject", accessor: "subject" }, { header: "Journal", accessor: "journal_name" }, { header: "Author", accessor: (row: any) => row.author || "—" }, { header: "Purchased From", accessor: (row: any) => row.purchase_from || "—" }, { header: "Academic Year", accessor: (row: any) => row.academic_year || "—" }, { header: "Cost", accessor: (row: any) => row.cost == null ? "—" : `₹${Number(row.cost).toLocaleString()}` }, { header: "Bill Date", accessor: (row: any) => row.bill_date || "—" }, { header: "Bill No.", accessor: (row: any) => row.bill_no || "—" }]} data={filteredRows} emptyMessage="No journal records match the selected filters"/>}
+  </div>;
 };
 
 export const EJournalReports = () => {
@@ -1342,38 +1410,30 @@ export const BranchAvailability = () => {
 /* ── Student: Browse Papers ── */
 export const BrowsePapers = () => {
   const [search, setSearch] = useState("");
-  const [dept, setDept] = useState("all");
+  const [filters, setFilters] = useState<Record<string, string[]>>({});
   const { studentData } = useAuth();
   const branchId = studentData?.branch_id ?? null;
 
   const { data: papers = [], isLoading } = useQuery({
-    queryKey: ["papers", search, dept, branchId],
-    queryFn: () => getPapers({
-      search: search || undefined,
-      department: dept !== "all" ? dept : undefined,
-      branch_id: branchId,
-    }),
+    queryKey: ["papers", branchId],
+    queryFn: () => getPapers(branchId != null ? { branch_id: branchId } : undefined),
   });
-
-  const departments = [...new Set(papers.map((p: any) => p.department).filter(Boolean))];
+  const filteredPapers = papers.filter((paper: any) => {
+    const matchesSearch = `${paper.subject_name || ""} ${paper.subject_code || ""}`.toLowerCase().includes(search.trim().toLowerCase());
+    return matchesSearch && Object.entries(filters).every(([field, values]) => values.length === 0 || values.includes(String(paper[field] ?? "")));
+  });
 
   return (
     <div className="animate-fade-in">
-      <PageHeader title="Browse Papers" description="Search question papers by subject" />
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="flex-1 relative">
+      <PageHeader title="Browse Papers" description="Find papers using subject, department, semester, exam and year filters" />
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+        <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Search by subject name or code..." className="pl-9"
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <Select value={dept} onValueChange={setDept}>
-          <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Department" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Departments</SelectItem>
-            {departments.map((d: any) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-          </SelectContent>
-        </Select>
       </div>
+      <PaperFilterBar papers={papers} filters={filters} setFilters={setFilters}/>
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>
       ) : (
@@ -1394,7 +1454,7 @@ export const BrowsePapers = () => {
               ) : <span className="text-muted-foreground text-xs">No file</span>,
             },
           ]}
-          data={papers}
+          data={filteredPapers}
           emptyMessage="No papers found"
         />
       )}
@@ -1406,6 +1466,8 @@ export const BrowsePapers = () => {
 export const DownloadPapers = () => {
   const queryClient = useQueryClient();
   const { studentData } = useAuth();
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string[]>>({});
   const branchId = studentData?.branch_id ?? null;
 
   const { data: papers = [], isLoading } = useQuery({
@@ -1419,20 +1481,26 @@ export const DownloadPapers = () => {
     await incrementDownload(paper.id);
     queryClient.invalidateQueries({ queryKey: ["papers"] });
   };
+  const filteredPapers = papers.filter((paper: any) => {
+    const matchesSearch = [paper.subject_name, paper.subject_code, paper.department, paper.semester, paper.exam_type, paper.academic_year].some(value => String(value ?? "").toLowerCase().includes(search.trim().toLowerCase()));
+    return matchesSearch && Object.entries(filters).every(([field, values]) => values.length === 0 || values.includes(String(paper[field] ?? "")));
+  });
 
   return (
     <div className="animate-fade-in">
-      <PageHeader title="Download Papers" description="Download previous year question papers" />
+      <PageHeader title="Download Papers" description="Filter papers by subject, department, semester, exam and year" />
+      <div className="mb-6 max-w-md"><Input aria-label="Search question papers" placeholder="Search by subject, code, department or year" value={search} onChange={event => setSearch(event.target.value)} /></div>
+      <PaperFilterBar papers={papers} filters={filters} setFilters={setFilters}/>
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>
-      ) : papers.length === 0 ? (
+      ) : filteredPapers.length === 0 ? (
         <div className="bg-card rounded-xl p-12 border border-border/50 text-center">
           <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-          <p className="text-muted-foreground">No question papers uploaded yet.</p>
+          <p className="text-muted-foreground">{papers.length ? "No question papers match your search." : "No question papers uploaded yet."}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {papers.map((paper: any) => (
+          {filteredPapers.map((paper: any) => (
             <div key={paper.id} className="bg-card rounded-xl p-5 border border-border/50 card-shadow hover:shadow-md transition-shadow">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">

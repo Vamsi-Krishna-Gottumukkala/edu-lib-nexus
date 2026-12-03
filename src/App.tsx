@@ -48,7 +48,7 @@ import ProjectThesis from "@/pages/ProjectThesis";
 // Generic pages
 import {
   VisitHistory, ManagePapers, DownloadAnalytics, SubjectPopularity,
-  ManageEJournals, ManageJournals, EJournalReports,
+  ManageEJournals, ManageJournals, EJournalReports, JournalInventoryReport,
   AddBranch, ManageBranches, ReportLost, ReportWithdrawn, ReportTransferred, ReportGate,
   ReportVisits, UserManagement, SystemSettings,
   StudentIssuedBooks, StudentDueBooks, BrowseBooks, BrowseEbooks, BranchAvailability,
@@ -76,6 +76,7 @@ const App = () => (
             <Routes>
               {/* Public */}
               <Route path="/login" element={<Login />} />
+              <Route path="/adminlogin" element={<Login />} />
               <Route path="/" element={<Navigate to="/login" replace />} />
 
               {/* Protected — Admin */}
@@ -123,6 +124,7 @@ const App = () => (
                 <Route path="/admin/report-gate" element={<ReportGate />} />
                 <Route path="/admin/report-visits" element={<ReportVisits />} />
                 <Route path="/admin/report-e-journals" element={<EJournalReports />} />
+                <Route path="/admin/report-journal-inventory" element={<JournalInventoryReport />} />
                 <Route path="/admin/users" element={<UserManagement />} />
                 <Route path="/admin/settings" element={<SystemSettings />} />
                 <Route path="/admin/attendance-report" element={<AttendanceReport />} />
