@@ -93,13 +93,12 @@ const AdminDashboard = () => {
         <AdminSectionCards />
       </section>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-8">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         <StatsCard title="Total Books" value={stats?.total ?? 0} icon={BookOpen} color="primary" />
         <StatsCard title="Available" value={stats?.available ?? 0} icon={BookCopy} color="success" />
         <StatsCard title="Active Issues" value={stats?.issued ?? 0} icon={Clock} color="info" />
         <StatsCard title="Lost" value={stats?.lost ?? 0} icon={AlertTriangle} color="destructive" />
         <StatsCard title="Withdrawn" value={stats?.withdrawn ?? 0} icon={XCircle} color="warning" />
-        <StatsCard title="Transferred" value={stats?.transferred ?? 0} icon={BookCopy} color="info" />
         <StatsCard title="Question Papers" value={papers.length} icon={FileText} color="primary" />
       </div>
 
@@ -129,7 +128,6 @@ const AdminDashboard = () => {
                   { name: "Issued", value: stats?.issued ?? 0 },
                   { name: "Lost", value: stats?.lost ?? 0 },
                   { name: "Withdrawn", value: stats?.withdrawn ?? 0 },
-                  { name: "Transferred", value: stats?.transferred ?? 0 },
                 ].filter(d => d.value > 0)}
                 cx="50%"
                 cy="50%"
@@ -143,7 +141,7 @@ const AdminDashboard = () => {
             </ResponsiveContainer>
             <div className="space-y-2 text-sm">
               {[
-                ["Available", stats?.available ?? 0], ["Issued", stats?.issued ?? 0], ["Lost", stats?.lost ?? 0], ["Withdrawn", stats?.withdrawn ?? 0], ["Transferred", stats?.transferred ?? 0],
+                ["Available", stats?.available ?? 0], ["Issued", stats?.issued ?? 0], ["Lost", stats?.lost ?? 0], ["Withdrawn", stats?.withdrawn ?? 0],
               ].map(([name, value], index) => <div key={String(name)} className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm" style={{ backgroundColor: COLORS[index] }} /><span>{name}</span><span className="font-semibold">{value}</span></div>)}
             </div>
           </div>
