@@ -65,6 +65,18 @@ export async function addJournal(record: JournalInput) {
   return data as JournalRecord
 }
 
+export async function bulkAddEJournals(records: (JournalInput & { url: string })[]) {
+  const { data, error } = await supabase.from('e_journals').insert(records).select()
+  if (error) throw error
+  return (data ?? []) as JournalRecord[]
+}
+
+export async function bulkAddJournals(records: JournalInput[]) {
+  const { data, error } = await supabase.from('journals').insert(records).select()
+  if (error) throw error
+  return (data ?? []) as JournalRecord[]
+}
+
 export async function updateEJournal(id: number, record: Partial<JournalInput> & { url?: string }) {
   const { data, error } = await supabase.from('e_journals').update(record).eq('id', id).select().single()
   if (error) throw error

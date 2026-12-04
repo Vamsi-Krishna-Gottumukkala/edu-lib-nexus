@@ -33,6 +33,8 @@ import { getBranches, addBranch, getBranchStats } from "@/lib/services/branches"
 import { getUsers, getTotalUserCount } from "@/lib/services/users";
 import { getSettings, updateSettings } from "@/lib/services/settings";
 import { supabase } from "@/lib/supabase";
+import * as XLSX from "xlsx";
+import { bulkAddEJournals, bulkAddJournals } from "@/lib/services/journals";
 
 const MultiCheckboxFilter = ({ label, options, selected, onChange }: { label: string; options: string[]; selected: string[]; onChange: (value: string[]) => void }) => {
   const root = useRef<HTMLDetailsElement>(null);
@@ -159,6 +161,7 @@ const ManageJournalRecords = ({ eJournal }: { eJournal: boolean }) => {
   const branchId = isSuperAdmin ? null : (adminBranch?.branch_id ?? null);
   const queryKey = [eJournal ? "e-journals" : "journals", branchId];
   const [editingJournal, setEditingJournal] = useState<any | null>(null);
+  const [bulkImporting, setBulkImporting] = useState(false);
   const { data: journals = [], isLoading } = useQuery({ queryKey, queryFn: () => eJournal ? getEJournals({ branch_id: branchId }) : getJournals({ branch_id: branchId }) });
   const addMutation = useMutation({
     mutationFn: (values: JournalFormValues) => eJournal ? addEJournal({ ...journalPayload(values), url: values.url }) : addJournal(journalPayload(values)),
@@ -176,9 +179,35 @@ const ManageJournalRecords = ({ eJournal }: { eJournal: boolean }) => {
     onError: (error: any) => toast.error(error.message || "Could not update journal"),
   });
   const formValues = editingJournal ? { ...emptyJournalForm(), ...editingJournal, source: editingJournal.source || "purchased", cost: editingJournal.cost == null ? "" : String(editingJournal.cost), url: editingJournal.url || "", donated_date: editingJournal.donated_date || "" } : undefined;
+  const handleBulkUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; if (!file) return;
+    setBulkImporting(true);
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+      const rows = XLSX.utils.sheet_to_json<Record<string, any>>(workbook.Sheets[workbook.SheetNames[0]]);
+      const records = rows.map(row => {
+        const values = Object.fromEntries(Object.entries(row).map(([key, value]) => [key.trim().toLowerCase(), value]));
+        const get = (...keys: string[]) => keys.map(key => values[key.toLowerCase()]).find(value => value != null && String(value).trim() !== "");
+        const date = (value: any) => value instanceof Date ? value.toISOString().slice(0, 10) : value ? String(value).slice(0, 10) : null;
+        const source = String(get("source") || "purchased").toLowerCase() === "donated" ? "donated" as const : "purchased" as const;
+        return { branch_id: branchId ?? (Number(get("branch id")) || null), subject: String(get("subject") || "").trim(), journal_name: String(get("journal name", "title") || "").trim(), url: String(get("url") || "").trim(), academic_year: String(get("academic year") || "").trim() || null, author: String(get("author") || "").trim() || null, source, purchase_from: source === "purchased" ? String(get("vendor name", "vendor") || "").trim() || null : null, bill_no: source === "purchased" ? String(get("bill number", "bill no") || "").trim() || null : null, bill_date: source === "purchased" ? date(get("bill date")) : null, donated_by: source === "donated" ? String(get("donated by") || "").trim() || null : null, donor_email: source === "donated" ? String(get("email") || "").trim() || null : null, donor_phone: source === "donated" ? String(get("phone number", "phone") || "").trim() || null : null, donated_date: source === "donated" ? date(get("donated date")) : null, cost: Number(get("cost")) || null };
+      }).filter(record => record.subject && record.journal_name && (branchId != null || record.branch_id != null) && (!eJournal || /^https?:\/\//i.test(record.url)));
+      if (!records.length) { toast.error(`No valid rows. Required: Subject, Journal Name${eJournal ? ", URL" : ""}${branchId == null ? ", Branch ID" : ""}.`); return; }
+      if (eJournal) await bulkAddEJournals(records as any); else await bulkAddJournals(records);
+      toast.success(`${records.length} records imported`); queryClient.invalidateQueries({ queryKey });
+    } catch (error: any) { toast.error(error.message || "Excel import failed"); }
+    finally { setBulkImporting(false); event.target.value = ""; }
+  };
+  const downloadTemplate = () => {
+    const headers = ["Subject", "Journal Name", ...(eJournal ? ["URL"] : []), "Academic Year", "Author", "Source", "Vendor Name", "Bill Number", "Bill Date", "Donated By", "Email", "Phone Number", "Donated Date", "Cost", ...(branchId == null ? ["Branch ID"] : [])];
+    const sample = ["Computer Science", "Example Journal", ...(eJournal ? ["https://example.com"] : []), "2025-2026", "Author name", "purchased", "Vendor", "INV-001", "2025-04-01", "", "", "", "", 500, ...(branchId == null ? [1] : [])];
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, sample]);
+    const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, worksheet, eJournal ? "E-Journals" : "Journals"); XLSX.writeFile(workbook, `${eJournal ? "ejournals" : "journals"}-template.xlsx`);
+  };
   return <div className="animate-fade-in">
     <PageHeader title={eJournal ? "E-Journals" : "Journals"} description={eJournal ? "Manage online journals available to students and faculty" : "Maintain physical journal purchase records"} />
     <JournalForm key={editingJournal?.id || "new"} eJournal={eJournal} branchId={branchId} initialValues={formValues} onSubmit={values => editingJournal ? editMutation.mutate(values) : addMutation.mutate(values)} isPending={editingJournal ? editMutation.isPending : addMutation.isPending} />
+    <div className="mb-6 rounded-xl border border-border bg-card p-4"><Label htmlFor={`journal-bulk-${eJournal ? "e" : "p"}`}>Bulk upload from Excel</Label><p className="my-2 text-sm text-muted-foreground">Headers: Subject, Journal Name{eJournal ? ", URL" : ""}, Academic Year, Author, Source, Vendor Name, Bill Number, Bill Date, Donated By, Email, Phone Number, Donated Date, Cost{branchId == null ? ", Branch ID" : ""}.</p><Button type="button" variant="outline" className="mb-2" onClick={downloadTemplate}>Download Excel template</Button><Input id={`journal-bulk-${eJournal ? "e" : "p"}`} type="file" accept=".xlsx,.xls" disabled={bulkImporting} onChange={handleBulkUpload}/>{bulkImporting && <p className="mt-2 text-sm text-muted-foreground">Importing…</p>}</div>
     {editingJournal && <Button variant="outline" className="mb-6" onClick={() => setEditingJournal(null)}>Cancel edit</Button>}
     {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div> : journals.length === 0 ? <div className="bg-card rounded-xl p-12 border border-border/50 text-center"><Newspaper className="w-12 h-12 mx-auto text-muted-foreground mb-3" /><p className="text-muted-foreground">No {eJournal ? "e-" : ""}journals added yet.</p></div> : <JournalTable journals={journals} eJournal={eJournal} onEdit={setEditingJournal} onDelete={id => deleteMutation.mutate(id)} />}
   </div>;

@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { addEbook, deleteEbook, getEbooks, isValidEbookUrl, updateEbook } from "@/lib/services/ebooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import * as XLSX from "xlsx";
+import { bulkAddEbooks } from "@/lib/services/ebooks";
 
 export default function ManageEbooks() {
   const queryClient = useQueryClient();
@@ -24,6 +26,7 @@ export default function ManageEbooks() {
   const [vendor, setVendor] = useState(""); const [billNo, setBillNo] = useState(""); const [billDate, setBillDate] = useState("");
   const [donatedBy, setDonatedBy] = useState(""); const [donorEmail, setDonorEmail] = useState(""); const [donorPhone, setDonorPhone] = useState(""); const [donatedDate, setDonatedDate] = useState(""); const [cost, setCost] = useState("");
   const [editing, setEditing] = useState<any>(null);
+  const [isImporting, setIsImporting] = useState(false);
 
   const { data: ebooks = [], isLoading } = useQuery<any[]>({
     queryKey: ["ebooks"],
@@ -80,6 +83,35 @@ export default function ManageEbooks() {
     addMutation.mutate();
   }
 
+  async function handleExcelUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setIsImporting(true);
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+      const sourceRows = XLSX.utils.sheet_to_json<Record<string, any>>(workbook.Sheets[workbook.SheetNames[0]]);
+      const records = sourceRows.map(row => {
+        const values = Object.fromEntries(Object.entries(row).map(([key, value]) => [key.trim().toLowerCase(), value]));
+        const get = (...keys: string[]) => keys.map(key => values[key.toLowerCase()]).find(value => value != null && String(value).trim() !== "");
+        const date = (value: any) => value instanceof Date ? value.toISOString().slice(0, 10) : value ? String(value).slice(0, 10) : null;
+        const sourceValue = String(get("source") || "purchased").toLowerCase() === "donated" ? "donated" as const : "purchased" as const;
+        const authorValue = String(get("author") || "").trim();
+        return { subject_name: String(get("title") || "").trim(), book_name: authorValue, author: authorValue || null, url: String(get("url") || "").trim(), academic_year: String(get("academic year") || "").trim() || null, source: sourceValue, vendor_name: String(get("vendor name", "vendor") || "").trim() || null, bill_no: String(get("bill number", "bill no") || "").trim() || null, bill_date: date(get("bill date")), donated_by: String(get("donated by") || "").trim() || null, donor_email: String(get("email") || "").trim() || null, donor_phone: String(get("phone number", "phone") || "").trim() || null, donated_date: date(get("donated date")), cost: Number(get("cost")) || null, branch_id: isSuperAdmin ? null : adminBranch?.branch_id ?? null };
+      }).filter(row => row.subject_name && row.author && isValidEbookUrl(row.url));
+      if (!records.length) { toast.error("No valid rows. Required headers: Title, Author, URL."); return; }
+      await bulkAddEbooks(records);
+      toast.success(`${records.length} e-books imported`);
+      queryClient.invalidateQueries({ queryKey: ["ebooks"] });
+    } catch (error: any) { toast.error(error.message || "Excel import failed"); }
+    finally { setIsImporting(false); event.target.value = ""; }
+  }
+
+  function downloadTemplate() {
+    const headers = ["Title", "Author", "URL", "Academic Year", "Source", "Vendor Name", "Bill Number", "Bill Date", "Donated By", "Email", "Phone Number", "Donated Date", "Cost"];
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ["Example title", "Author name", "https://example.com", "2025-2026", "purchased", "Vendor", "INV-001", "2025-04-01", "", "", "", "", 500]]);
+    const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, worksheet, "Ebooks"); XLSX.writeFile(workbook, "ebooks-template.xlsx");
+  }
+
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader title="E-Books" description="Add and manage e-book acquisition and donation records" />
@@ -107,6 +139,8 @@ export default function ManageEbooks() {
           </div>
         </CardContent>
       </Card>
+
+      <Card><CardContent className="space-y-2 pt-5"><Label htmlFor="ebook-bulk-file">Bulk upload from Excel</Label><p className="text-sm text-muted-foreground">Headers: Title, Author, URL, Academic Year, Source, Vendor Name, Bill Number, Bill Date, Donated By, Email, Phone Number, Donated Date, Cost.</p><Button variant="outline" onClick={downloadTemplate}>Download Excel template</Button><Input id="ebook-bulk-file" type="file" accept=".xlsx,.xls" disabled={isImporting} onChange={handleExcelUpload}/>{isImporting && <p className="text-sm text-muted-foreground">Importing…</p>}</CardContent></Card>
 
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>

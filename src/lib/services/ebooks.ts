@@ -35,6 +35,12 @@ export async function addEbook(ebook: Omit<Ebook, 'id' | 'created_at' | 'library
   return data as Ebook
 }
 
+export async function bulkAddEbooks(ebooks: Omit<Ebook, 'id' | 'created_at' | 'library_branches'>[]) {
+  const { data, error } = await supabase.from('ebooks').insert(ebooks).select()
+  if (error) throw error
+  return (data ?? []) as Ebook[]
+}
+
 export async function updateEbook(id: number, ebook: Partial<Omit<Ebook, 'id' | 'created_at' | 'library_branches'>>) {
   const { data, error } = await supabase.from('ebooks').update(ebook).eq('id', id).select().single()
   if (error) throw error
